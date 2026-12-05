@@ -37,7 +37,9 @@ noctalia msg plugins source remove yunx
 - [x] `source add` / `update` 可用；补齐 `icon`/`thumbnail.webp` 后 `plugins list` 显示 `yunx/desktop [yunx] 1.0.0 disabled`；
 - [x] `plugins enable` 成功（修复 path 源目录命名后）：日志显示 enabling plugin / loaded plugin (3 entries) / started service yunx/desktop:bridge；
 - [x] `noctalia msg plugin yunx/desktop:bridge all state ...` 返回 `ok: dispatched 1`（事件已派发到服务）；
-- [ ] 部件/面板的实际渲染与交互（`panel-toggle`、状态栏添加部件）需真实桌面会话肉眼确认；
+- [x] 面板渲染已验证（`panel-toggle yunx/desktop:downloads` → `ok`，截图 `build/logs/noctalia-panel-shot.png` 显示标题/状态/按钮）；
+- [x] bridge 服务每秒轮询 `yunxctl status --format tsv` 并发布到 `noctalia.state`（日志 `bridge got stdout`）；
+- [ ] 状态栏部件（widget）添加与点击交互需真实桌面会话肉眼确认；
 - [ ] Noctalia 版本演进后需重跑 lint 与启用流程（`plugin_api` 门控会随版本变化）。
 
 ## 关键约定（踩坑记录）

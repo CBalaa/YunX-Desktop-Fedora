@@ -1,12 +1,21 @@
--- 状态栏小组件（草案）：显示 YunX 是否运行。
+-- 状态栏小组件：显示 YunX 是否在线（读取 bridge 服务共享状态）。
+local function render()
+  local line = noctalia.state.get("yunx.latest") or ""
+  local online = line ~= ""
+  local color = online and "primary" or "on_surface_variant"
+  barWidget.render(ui.row({ gap = 6, align = "center" }, {
+    ui.glyph({ name = "download", size = 14, color = color }),
+    ui.label({ text = online and "YunX ●" or "YunX", color = color }),
+  }))
+end
+
+noctalia.state.watch("yunx.latest", function(_value)
+  render()
+end)
+
 function update()
-  local line = noctalia.state["yunx.latest"] or ""
   noctalia.setUpdateInterval(1000)
-  if line == "" then
-    widget.render(ui.label({ text = "YunX ·" }))
-  else
-    widget.render(ui.label({ text = "YunX ●" }))
-  end
+  render()
 end
 
 function onIpc(event, payload)

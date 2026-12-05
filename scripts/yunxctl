@@ -86,11 +86,32 @@ def watch(fmt):
         time.sleep(1.0)
 
 
+def run_status(argv):
+    fmt = "json"
+    if "--format" in argv:
+        fmt = argv[argv.index("--format") + 1]
+    try:
+        raw = call("status")
+    except FileNotFoundError:
+        return fail("云析未运行或控制接口不可用（" + socket_path() + "）", 2)
+    except OSError as exc:
+        return fail("与控制接口通信失败：" + str(exc), 2)
+    if fmt == "tsv":
+        obj = json.loads(raw)
+        keys = ["pid", "version", "platform", "total", "active", "paused", "queued", "completed", "failed", "speed"]
+        print("\t".join(str(obj.get(key, "")) for key in keys))
+    else:
+        print(raw)
+    return 0
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__.strip())
         return 0
     command = argv[1].lower()
+    if command == "status":
+        return run_status(argv)
+
     if command in ("-h", "--help", "help"):
         print(__doc__.strip())
         return 0
@@ -120,7 +141,6 @@ def main(argv):
         return run_action(command + " " + argv[2])
 
     simple = {
-        "status": "status",
         "tasks": "tasks",
         "show": "show",
         "quit": "quit",

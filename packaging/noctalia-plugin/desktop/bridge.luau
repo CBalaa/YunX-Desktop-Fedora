@@ -1,9 +1,8 @@
--- YunX ↔ Noctalia 常驻桥（草案）：拉取 `yunxctl watch --format tsv`，缓存最后一行到 noctalia.state。
--- 依赖：yunxctl 在 PATH（RPM/脚本安装到 /usr/bin/yunxctl）。
--- 未在真实 Noctalia 上验证：脚本导出形式与启动时机以官方 example 插件为准（见 README）。
+-- YunX ↔ Noctalia 常驻桥：定期拉取 `yunxctl status --format tsv`，缓存到插件共享状态，供面板/部件显示。
+-- 依赖：yunxctl 在 PATH（RPM 安装到 /usr/bin/yunxctl）。
 
 local function publish(line)
-  noctalia.state["yunx.latest"] = line
+  noctalia.state.set("yunx.latest", line)
 end
 
 function onEnable()
@@ -15,8 +14,10 @@ end
 function update()
   local ms = noctalia.getConfig("refresh_ms") or 1000
   noctalia.setUpdateInterval(ms)
-  noctalia.runAsync("yunxctl status --format tsv", function(r)
-    if r.exitCode == 0 then publish(r.stdout) end
+  noctalia.runAsync("yunxctl status --format tsv", function(result)
+    if type(result) == "table" and type(result.stdout) == "string" and result.stdout ~= "" then
+      publish(result.stdout)
+    end
   end)
 end
 

@@ -33,6 +33,7 @@ export XDG_CACHE_HOME=/tmp/xdg-cache
 export XDG_CONFIG_HOME=/home/yunx/.config
 export DISPLAY=:99
 export LIBGL_ALWAYS_SOFTWARE=1
+export PATH="/workdir/scripts:$PATH"
 mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CACHE_HOME"
 chmod 700 "$XDG_RUNTIME_DIR"
 
@@ -149,6 +150,11 @@ noctalia msg plugins list 2>&1 | tee -a "$LOG"
 echo "--- push state:" | tee -a "$LOG"
 noctalia msg plugin yunx/desktop:bridge all state "42	download" 2>&1 | tee -a "$LOG"
 sleep 2
+echo "--- panel-toggle（插件面板）:" | tee -a "$LOG"
+noctalia msg panel-toggle yunx/desktop:downloads 2>&1 | tee -a "$LOG" || true
+sleep 2
+import -display :99 -window root /workdir/build/logs/noctalia-panel-shot.png 2>/dev/null || true
+echo "panel 截图：$(stat -c %s /workdir/build/logs/noctalia-panel-shot.png 2>/dev/null || echo 0) bytes" | tee -a "$LOG"
 echo "--- noctalia 日志中的插件相关行:" | tee -a "$LOG"
 grep -i -E "plugin|yunx" /workdir/build/logs/noctalia.log 2>/dev/null | tail -25 | tee -a "$LOG"
     echo "--- 等待导出完成（parse 错误在 enable 后约 40s 出现）" | tee -a "$LOG"
