@@ -62,7 +62,9 @@ internal class FileCredentialCipher : CredentialCipher {
 
     /** 暂时性失败（读不到 / 被占用 / 机器标识临时缺失）：本次失败即可，绝不能据此换密钥 */
     private fun isTransient(error: Throwable): Boolean =
-        error is DbKeyStore.MachineFingerprintUnavailable || error is java.io.IOException
+        error is DbKeyStore.MachineFingerprintUnavailable ||
+            error is DbKeyStore.SecretServiceUnavailable ||
+            error is java.io.IOException
 
     override fun encrypt(plaintext: String, purpose: String): String {
         // 诊断日志只记「用途 + 明文长度」，绝不打明文/密文本身

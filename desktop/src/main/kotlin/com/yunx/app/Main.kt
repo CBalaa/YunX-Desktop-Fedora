@@ -549,7 +549,8 @@ private fun runJcefSmoke(url: String) {
                 total: Int,
                 delete: org.cef.misc.BoolRef
             ): Boolean {
-                immediate.add("${cookie.name}=${cookie.value}")
+                // 只记 Cookie 名称：值是登录凭证，绝不能进日志
+                immediate.add(cookie.name)
                 return true
             }
         }
@@ -558,7 +559,7 @@ private fun runJcefSmoke(url: String) {
     // 等待回调完成后再取一遍
     val waitedCount = readCookies().size
     println("SMOKE: cookies read immediately(no wait)=$immediateCount, after 500ms=$waitedCount")
-    println("SMOKE: cookie samples=${readCookies().take(5)}")
+    println("SMOKE: cookie names=${readCookies().take(10).map { it.substringBefore('=') }}")
 
     // API 回环验证：写入测试 Cookie 再读取
     val testCookie = org.cef.network.CefCookie(
@@ -578,7 +579,7 @@ private fun runJcefSmoke(url: String) {
                 ): Boolean {
                     counter.incrementAndGet()
                     if (cookie.name == "smoke.test") {
-                        println("SMOKE: roundtrip cookie value=${cookie.value}")
+                        println("SMOKE: roundtrip cookie present=${cookie.value.isNotBlank()}")
                     }
                     return true
                 }

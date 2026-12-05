@@ -142,7 +142,9 @@ object DbKeyStore {
                 unwrapDpapi(body.removePrefix("dpapi:v1:"))
             }
             body.startsWith("ss:v1:") -> {
-                require(SecretService.isAvailable()) { "当前系统没有可用的 Secret Service，无法解开该密钥（请重新登录）" }
+                if (!SecretService.isAvailable()) {
+                    throw SecretServiceUnavailable("当前系统没有可用的 Secret Service，无法解开该密钥（请稍后重试或恢复系统密钥环）")
+                }
                 unwrapSecretService(body.removePrefix("ss:v1:"))
             }
             else -> throw IllegalStateException("未知的密钥封装格式")
@@ -227,6 +229,13 @@ object DbKeyStore {
      *   受支持系统上机器标识应始终可读，读不到只可能是暂时性故障，因此宁可本次失败也不换指纹。
      */
     class MachineFingerprintUnavailable(message: String) : IllegalStateException(message)
+
+    /**
+     * 当前系统暂时没有可用的密钥环（Secret Service 提供者未运行/未注册）。
+     *
+     * 属于「**暂时不可用**」：调用方绝不能据此更换主密钥（否则密钥环恢复后旧凭证全部解不开）。
+     */
+    class SecretServiceUnavailable(message: String) : IllegalStateException(message)
 
     /** 机器指纹（可读性无关，只求稳定唯一） */
     private fun machineFingerprint(): String = buildString {

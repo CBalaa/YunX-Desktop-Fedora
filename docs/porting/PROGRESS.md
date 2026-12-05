@@ -89,6 +89,7 @@
 - [-] 安装/卸载实测：需 root 且会改动系统，按任务约束未执行（RPM 仅静态校验）
 
 ## Phase 9 测试、性能、安全与最终报告
-- [ ] 测试矩阵执行记录（TEST_REPORT.md）
-- [ ] 性能与安全检查
-- [ ] 最终回归 + 最终报告
+- [x] 测试矩阵执行记录（TEST_REPORT.md：T-001~T-022，含失败与修复记录）
+- [x] 性能基线（启动到窗口可见 2.6s、RSS 495MB/软件渲染，T-021）
+- [x] 安全检查：日志脱敏（Cookie 值不落日志、LogRedactorTest 通过）；凭证暂时不可用与永久损坏区分（SecretServiceUnavailable 归为 transient，不换密钥）；RPM 安装路径权限归 root
+- [~] 最终回归 + 最终报告（打包产物在最终代码冻结后重跑；报告见 docs/porting/FINAL_REPORT.md）
