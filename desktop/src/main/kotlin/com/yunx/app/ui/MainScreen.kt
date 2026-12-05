@@ -349,7 +349,11 @@ fun MainScreen(
             directWriteSingleProvider = { settings.directWriteSingleThread },
             directWriteMultiProvider = { settings.directWriteMultiThread },
             // 下载引擎开关：选了 Gopeed 时新任务交给外部引擎（还需内核已导入、平台非 GitHub）
-            engineEnabledProvider = { settings.downloadEngine == SettingsRepository.ENGINE_GOPEED }
+            engineEnabledProvider = {
+                // 测试/诊断钩子：YUNX_DOWNLOAD_ENGINE=gopeed 时强制走引擎（与设置等效，用于真实引擎链路测试）
+                System.getenv("YUNX_DOWNLOAD_ENGINE") == "gopeed" ||
+                    settings.downloadEngine == SettingsRepository.ENGINE_GOPEED
+            }
         )
     }
 
