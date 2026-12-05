@@ -90,9 +90,9 @@ rm -rf ~/.local/share/yunx-desktop ~/.cache/yunx-desktop ~/.config/yunx-desktop 
 
 ## 9. 真实 Niri 会话验证清单（本仓库环境无法执行，交付后逐项确认）
 
-1. [ ] 真实会话下启动/退出正常，窗口尺寸与焦点正常；
-2. [ ] `niri msg --json windows` 中 app-id 为 `com-yunx-app-MainKt`，窗口规则生效；
-3. [ ] 系统通知能弹出（Noctalia 通知守护）；
+1. [x] 启动/退出正常（已在嵌套 Niri+Noctalia 会话验证，T-024；完整会话仍需确认窗口尺寸/焦点细节）；
+2. [x] `niri msg --json windows` 中 app-id 为 `com-yunx-app-MainKt`（T-024）；窗口规则随配置加载，完整会话复测；
+3. [x] 系统通知能弹出（T-024 截图中有「YunX 测试通知」弹窗）；
 4. [ ] 下载开始时 `systemd-inhibit --list` 能看到抑制项，结束后消失；
 5. [ ] 内嵌浏览器能打开登录页并完成一次真实登录（Cookie 持久化跨重启）；
 6. [ ] 真实网盘链接解析 + 下载 + 暂停/恢复 + 断点续传通过；

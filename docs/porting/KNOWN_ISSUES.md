@@ -8,11 +8,11 @@
 - 规避：镜像构建与打包脚本加 `--security-opt seccomp=unconfined`（`scripts/build-image.sh`）。常规编译/测试/GUI 仍用默认 seccomp。
 - 计划：已规避（ADR-014）。最终报告"风险"一节注明；上游 Fedora 用户的 podman 版本较新，不受影响。
 
-## KI-002 真实 Niri + Noctalia 会话不可用
-- 现象：宿主为无图形会话的 Ubuntu；容器内只有 Xvfb，无 Wayland 合成器、无 WM、无托盘宿主、无 Portal。
-- 影响：窗口规则、托盘、通知、Portal 选择器、输入法、HiDPI、XWayland 缩放等只能"逻辑验证 + 自动化可测部分"，真实会话行为未验证。
-- 规避：所有受影响的验收项在 TEST_REPORT 标记"未在真实会话验证"，并在 COMPATIBILITY 标注；提供用户侧验证步骤。
-- 计划：Phase 6/7 文档化用户验证步骤；若后续拿到 Fedora+Niri 环境再补测。
+## KI-002 真实 Niri + Noctalia 会话（完整 niri-session）不可用
+- 现象：宿主为无图形会话的 Ubuntu；容器内可运行**嵌套** niri（winit X11 后端，见 T-024）与 Noctalia，但没有 systemd 用户会话，Portal 不可用、无真实 GPU。
+- 影响：完整 `niri-session` 下的 portal 文件选择器、输入法、HiDPI/缩放、真实 GPU 渲染、systemd 会话行为仍未验证；托盘按 ADR-020 不提供。
+- 规避：嵌套会话已覆盖 niri 窗口管理/app-id/通知/控制/退出链路（T-024）；其余项在 TEST_REPORT/COMPATIBILITY 明确标记，并提供 USER_GUIDE §9 用户侧验证清单。
+- 计划：在真实 Fedora + Niri 桌面执行 USER_GUIDE §9 清单后关闭。
 
 ## KI-003 托盘依赖 SNI host（Niri + Noctalia）
 - 现象：应用使用 AWT `SystemTray`（XWayland），要求桌面提供 StatusNotifierItem host；纯 Niri 无托盘。

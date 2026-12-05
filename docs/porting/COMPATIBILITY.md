@@ -7,7 +7,7 @@
 
 | # | 功能 | Windows 现状（上游） | Linux 目标方案 | 状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 构建产物 | jpackage exe + portable zip + installer.iss | jpackage app-image + tar.gz + RPM（手写 spec） | 待移植 | `scripts/package-linux.sh` 产物 + 安装/卸载 |
+| 1 | 构建产物 | jpackage exe + portable zip + installer.iss | jpackage app-image + tar.gz + RPM（手写 spec） | 已验证（T-017 构建；T-023 一次性容器内安装/启动/卸载） | `scripts/package-linux.sh` + `scripts/test-rpm-install.sh` |
 | 2 | 数据目录 | `%LOCALAPPDATA%\YunX-Desktop`、注册表 | XDG Base Directory（`~/.local/share`、`~/.cache`、`~/.config`、`XDG_RUNTIME_DIR`） | 已验证（Phase 2.2，Xvfb 运行下目录/偏好/socket 落位正确） | 启动后目录/日志检查 |
 | 3 | SQLite | 裁剪 `libs/sqlite-jdbc-...-win.jar` | 官方 `org.xerial:sqlite-jdbc:3.47.1.0` | 已验证（Phase 1：86 单测含 DB/DAO 用例通过） | 容器内单测 + 启动后 DB 读写 |
 | 4 | 凭证保护 | DPAPI（`DbKeyStore`/`CredentialCipher`） | Windows=DPAPI / Linux=Secret Service（`ss:v1`，`secret-tool`），无密钥环时禁用该档；普通档=本机派生密钥 | 已实现，待有密钥环的真实桌面验证（容器内无密钥环，验证降级路径） | 单测 + 无 Secret Service 场景降级验证 + 真实 GNOME/KWallet 环境复测 |
@@ -27,7 +27,7 @@
 | 18 | 深色模式 | 注册表 `AppsUseLightTheme` | Portal `color-scheme`/GTK 设置 | 待移植 | 切换系统主题后应用跟随 |
 | 19 | 窗口特效（淡入淡出/圆角） | DWM/Win32 API | 无对应能力（Compose 侧降级，不做伪造） | 降级 | 视觉检查 + 代码路径确认 |
 | 20 | 标题栏（Mica/自绘） | `WindowsTitleBar` | 无 Mica；保持 Compose 默认标题栏/自绘降级 | 降级 | 截图检查 |
-| 21 | 窗口身份/规则 | 窗口类名/标题 | 实测 WM_CLASS=`com-yunx-app-MainKt`；`.desktop` StartupWMClass 对齐 + Niri 规则样例 | 已验证（Xvfb 探测；真实 Niri 侧 `niri msg` 复测待执行） | `xprop`/`niri msg windows` |
+| 21 | 窗口身份/规则 | 窗口类名/标题 | 实测 WM_CLASS=`com-yunx-app-MainKt`；`.desktop` StartupWMClass 对齐 + Niri 规则样例 | 已验证（嵌套 Niri 会话中 `niri msg --json windows` 识别 app_id 并平铺；完整 niri-session 复测待执行） | `xprop`/`niri msg windows` |
 | 22 | 输入法 | Windows IMM | XWayland IM（ibus/fcitx） | 待验证 | 真实 Niri/Noctalia 会话输入测试 |
 | 23 | HiDPI/缩放 | 每显示器 DPI | XWayland 缩放 + Skiko 参数 | 待验证 | 不同缩放比截图 |
 | 24 | 自动更新 | 下载 exe/自更新 | 首版禁用（RPM 由 dnf 更新），显式提示 | 降级/待定 | 设置页行为检查 |

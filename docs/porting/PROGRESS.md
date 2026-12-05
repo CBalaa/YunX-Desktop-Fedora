@@ -72,7 +72,8 @@
 ## Phase 6 Niri 专项适配
 - [x] app-id/WM_CLASS 实测（`com-yunx-app-MainKt`；`.desktop` 的 `StartupWMClass` 已对齐）
 - [x] 窗口规则文档（`packaging/niri/`）与用户侧验证步骤
-- [~] 输入/显示：Xvfb 下窗口/中文渲染已验证；HiDPI、输入法、焦点行为需真实 Niri 会话验证（未执行）
+- [x] 嵌套 Niri + Noctalia 真实 Wayland 会话验证：应用经 XWayland 在 niri 中启动、窗口/app-id 识别、Noctalia 通知弹出、yunxctl 控制、正常退出（T-024；非 systemd niri-session，portal/HiDPI/输入法仍未验证）
+- [~] 输入/显示：HiDPI、输入法、真实 GPU 渲染需完整 niri-session 验证（未执行）
 - [x] 原生 Wayland 可行性调查（Compose/Skiko 1.7.3 无 Wayland AWT 后端，只能经 XWayland；见 research §7）
 
 ## Phase 7 本地 IPC、yunxctl 与 Noctalia 集成
@@ -86,7 +87,7 @@
 - [x] RPM（手写 rpmbuild spec，`build/dist/*.rpm` 220MB，227 条文件清单）
 - [x] 自动更新：Linux 禁用应用内自更新，改走 `dnf upgrade`（ADR-022）
 - [x] CI：`.github/workflows/linux-ci.yml`（Ubuntu + JDK17 编译/单测）
-- [-] 安装/卸载实测：需 root 且会改动系统，按任务约束未执行（RPM 仅静态校验）
+- [x] 安装/卸载实测：在一次性 Fedora 45 容器内完成（userns-root 安装、uid 1001 运行、卸载无残留），未触碰宿主系统（T-023）
 
 ## Phase 9 测试、性能、安全与最终报告
 - [x] 测试矩阵执行记录（TEST_REPORT.md：T-001~T-022，含失败与修复记录）

@@ -33,9 +33,9 @@
 | Phase 3 解析/下载/媒体/Gopeed | 完成（真实站点/账号链路需用户侧验证） | 系统 ffmpeg/ffplay/ffprobe 探测（T-013）；Gopeed linux 资产（T-014）；96 单测（T-015） |
 | Phase 4 JCEF/媒体 | 完成（登录 UI 全链路需真实会话） | JCEF 冒烟：pan.quark.cn 200、Cookie 读写（T-016/T-022）；JavaFX 媒体探测与回退 |
 | Phase 5 桌面集成 | 完成（按宿主能力降级） | 通知/休眠/外部打开/托盘策略（ADR-020/021）；96 单测（T-020） |
-| Phase 6 Niri | 部分完成（app-id/规则已做；输入/显示/HiDPI 需真实会话） | WM_CLASS=`com-yunx-app-MainKt`（T-019）；`packaging/niri/` |
+| Phase 6 Niri | 部分完成（嵌套 Niri 会话已验证启动/app-id/通知/退出；完整 niri-session/HiDPI/输入法待验证） | WM_CLASS=`com-yunx-app-MainKt`（T-019）；嵌套 niri+Noctalia 会话（T-024）；`packaging/niri/` |
 | Phase 7 控制接口 | 完成（插件草案未验证） | `yunxctl status/show/quit` 实测（T-018）；`packaging/noctalia-plugin/` 草案 + 验证步骤 |
-| Phase 8 打包 | 完成（安装/卸载未执行） | tar.gz 230MB + RPM 220MB（T-017）；`.desktop` 校验通过；CI workflow |
+| Phase 8 打包 | 完成（安装/卸载已在一次性容器内验证） | tar.gz 230MB + RPM 220MB（T-017）；`.desktop` 校验通过；容器内 dnf 安装 → uid1001 启动 → yunxctl → 卸载无残留（T-023）；CI workflow |
 | Phase 9 测试/性能/安全/报告 | 完成 | 96 单测、性能基线（T-021）、日志脱敏与凭证安全加固、本报告 |
 
 ## 4. 兼容矩阵与已知限制
@@ -82,8 +82,8 @@ tar xzf yunx-desktop-1.3.4.tar.gz                       # 便携
 
 ## 8. 风险与未验证项
 
-1. **真实 Niri/Noctalia 会话未验证**：托盘、通知实际弹出、Portal 文件选择器、输入法、HiDPI、焦点行为均需真实会话复测（步骤见 COMPATIBILITY/KNOWN_ISSUES）。
-2. **安装/卸载未实测**：需 root 且改动系统，按任务约束未执行；RPM 仅静态校验（`rpm -qlp`、`--requires`、`desktop-file-validate`）。
+1. **嵌套 Niri + Noctalia 会话已验证，完整 niri-session 未验证**：已在 Fedora 45 容器内以嵌套 niri 26.04（winit X11 后端）+ Noctalia 5.6.0 验证应用启动/退出、`niri msg` 识别 app-id、Noctalia 通知实际弹出、yunxctl 控制（T-024）。仍待完整 `niri-session`（systemd 用户会话、Portal 文件选择器、输入法、HiDPI、真实 GPU）复测（步骤见 USER_GUIDE §9）。
+2. **安装/卸载已在一次性 Fedora 45 容器内实测**（T-023：userns-root 安装 → uid 1001 运行 → 卸载无残留）；宿主系统未安装（任务约束禁止改动宿主），宿主机上的 dnf 安装/卸载仍需用户侧确认。
 3. **包体偏大**（tar.gz 230MB / RPM 220MB）：JCEF 原生库约 132MB 未裁剪；后续可参考 Windows 版 `JcefNativesPacker` 方案。
 4. **JavaFX 媒体**在 Fedora 45 默认缺 FFmpeg 4.x 兼容库，已自动回退 ffplay；需要 JavaFX 预览时可选装 rpmfusion `compat-ffmpeg4`。
 5. **JCEF 沙箱**：构建/运行未主动关闭沙箱；容器测试环境缺少 setuid sandbox 辅助时可能受限（不影响本报告已验证的冒烟链路）。
@@ -105,5 +105,5 @@ tar xzf yunx-desktop-1.3.4.tar.gz                       # 便携
 ## 10. 结论
 
 - Linux x86_64（Fedora 45 目标）移植达到 plan 的 M0–M3 与 M4 的可交付形态：可构建、可启动、核心下载/JCEF 链路在容器内实测可用、可打出 tar.gz 与 RPM、提供 `yunxctl` 控制接口，且 Windows 构建路径未被破坏（依赖/任务按平台条件选择）。
-- 剩余工作集中在"真实桌面会话验证"（Niri/Wayland）、可选增强（Portal 原生选择器、系统深浅色同步、Noctalia 插件实测、包体裁剪）与 Phase 4.2 的浏览器 Cookie 导入迁移。
+- 剩余工作集中在"完整 niri-session 桌面会话验证"（Portal 原生选择器、输入法、HiDPI、真实 GPU）、可选增强（系统深浅色同步、Noctalia 插件实测、包体裁剪）与 Phase 4.2 的浏览器 Cookie 导入迁移。
 - 所有结论均有 `docs/porting/TEST_REPORT.md` 的 T-xxx 证据与 `build/logs/` 原始日志；失败记录（F-001~F-004）保留修复结论，可复跑。
