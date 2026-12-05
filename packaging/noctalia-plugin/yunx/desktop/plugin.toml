@@ -24,11 +24,10 @@ id     = "downloads"
 name   = "下载与状态"
 entry  = "panel.luau"
 width  = 420
-height = "content"
-max_height = 640
+height = 360
 
 [[setting]]
 key       = "refresh_ms"
 type      = "int"
 default   = 1000
-label     = "刷新间隔（毫秒）"
+label_key = "settings.refresh.label"

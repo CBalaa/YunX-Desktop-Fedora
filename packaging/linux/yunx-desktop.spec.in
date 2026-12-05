@@ -79,6 +79,10 @@ install -Dm644 yunx-desktop-256.png %{buildroot}%{_datadir}/icons/hicolor/256x25
 install -Dm644 yunx-desktop-48.png %{buildroot}%{_datadir}/icons/hicolor/48x48/apps/yunx-desktop.png
 install -Dm644 yunx-desktop.metainfo.xml %{buildroot}%{_datadir}/metainfo/yunx-desktop.metainfo.xml
 
+# Noctalia 插件源（可选增强，安装但不自动启用；见 packaging/noctalia-plugin/README.md）
+install -d %{buildroot}%{_datadir}/yunx
+cp -a noctalia-plugin %{buildroot}%{_datadir}/yunx/noctalia-plugin
+
 %post
 update-desktop-database -q %{_datadir}/applications 2>/dev/null || :
 gtk-update-icon-cache -qf %{_datadir}/icons/hicolor 2>/dev/null || :
@@ -96,6 +100,7 @@ gtk-update-icon-cache -qf %{_datadir}/icons/hicolor 2>/dev/null || :
 %{_datadir}/icons/hicolor/256x256/apps/yunx-desktop.png
 %{_datadir}/icons/hicolor/48x48/apps/yunx-desktop.png
 %{_datadir}/metainfo/yunx-desktop.metainfo.xml
+%{_datadir}/yunx/noctalia-plugin
 
 %changelog
 * @DATE@ YunX-Linux maintainers <noreply@example.com> - @VERSION@-1

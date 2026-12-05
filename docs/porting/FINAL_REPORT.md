@@ -34,7 +34,7 @@
 | Phase 4 JCEF/媒体 | 完成（登录 UI 全链路需真实会话） | JCEF 冒烟：pan.quark.cn 200、Cookie 读写（T-016/T-022）；JavaFX 媒体探测与回退 |
 | Phase 5 桌面集成 | 完成（按宿主能力降级） | 通知/休眠/外部打开/托盘策略（ADR-020/021）；96 单测（T-020） |
 | Phase 6 Niri | 部分完成（嵌套 Niri 会话已验证启动/app-id/通知/退出；完整 niri-session/HiDPI/输入法待验证） | WM_CLASS=`com-yunx-app-MainKt`（T-019）；嵌套 niri+Noctalia 会话（T-024）；`packaging/niri/` |
-| Phase 7 控制接口 | 完成（插件草案未验证） | `yunxctl` 全部命令 + 真实下载入队/暂停/恢复/完成（T-025）；状态/窗口命令（T-018）；`packaging/noctalia-plugin/` 草案 + 验证步骤 |
+| Phase 7 控制接口 | 完成（插件草案未验证） | `yunxctl` 全部命令 + 真实下载入队/暂停/恢复/完成（T-025）；状态/窗口命令（T-018）；Noctalia 插件 lint 通过、源注册可用（T-027，运行时启用待修，KI-011）；`packaging/noctalia-plugin/` + 验证步骤 |
 | Phase 8 打包 | 完成（安装/卸载已在一次性容器内验证） | tar.gz 230MB + RPM 220MB（T-017）；`.desktop` 校验通过；容器内 dnf 安装 → uid1001 启动 → yunxctl → 卸载无残留（T-023）；CI workflow |
 | Phase 9 测试/性能/安全/报告 | 完成 | 96 单测、性能基线（T-021）、日志脱敏与凭证安全加固、本报告 |
 
@@ -60,8 +60,8 @@
 
 | 工件 | 大小 | SHA256 |
 | --- | --- | --- |
-| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,476,648 B（约 230 MB） | `686691e0769a3cc84e872a996ff349df4bdc692500cfdc1a05d3a00532388f97` |
-| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,949,147 B（约 220 MB） | `36af1e6c703034eed2c9f9ddcef8c58cc34ea7dd4b235ec98072611363aede49` |
+| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,479,486 B（约 230 MB） | `2c839276dccf0fd2408e10b041b9344e84f489c8189380ccdbbca6d02fbd6962` |
+| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,953,288 B（约 220 MB） | `92eaeb463dad3bfb46f20f0e3181f80370673ba680066976c8aa084cf482506a` |
 
 说明：工件由 `scripts/package-linux.sh` 在 Fedora 45 容器内构建；`build/dist/` 为本地构建产物（不入库）。
 

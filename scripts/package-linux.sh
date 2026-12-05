@@ -34,6 +34,8 @@ cp -a "$APP_DIR/." "$STAGE/app/"
 install -m755 scripts/yunxctl "$STAGE/yunxctl"
 cp packaging/linux/yunx-desktop.desktop "$STAGE/"
 cp packaging/linux/yunx-desktop.metainfo.xml "$STAGE/"
+# Noctalia 插件源目录（可选增强；用户手动 source add 后才生效）
+cp -a packaging/noctalia-plugin "$STAGE/noctalia-plugin"
 if command -v magick >/dev/null 2>&1; then CONVERT=magick; else CONVERT=convert; fi
 "$CONVERT" desktop/src/main/resources/icon.png -resize 256x256 "$STAGE/yunx-desktop-256.png"
 "$CONVERT" desktop/src/main/resources/icon.png -resize 48x48 "$STAGE/yunx-desktop-48.png"

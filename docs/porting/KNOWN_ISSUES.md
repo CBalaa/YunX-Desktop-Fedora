@@ -14,6 +14,12 @@
 - 规避：嵌套会话已覆盖 niri 窗口管理/app-id/通知/控制/退出链路（T-024）；其余项在 TEST_REPORT/COMPATIBILITY 明确标记，并提供 USER_GUIDE §9 用户侧验证清单。
 - 计划：在真实 Fedora + Niri 桌面执行 USER_GUIDE §9 清单后关闭。
 
+## KI-011 Noctalia 插件运行时启用失败（parse error）
+- 现象：Noctalia 5.6.0 中 `noctalia msg plugins source add yunx path ...` 成功、`plugins list` 可见源，但 `plugins enable yunx/desktop` 返回 `parse error: File could not be opened for reading`；离线 `noctalia plugins lint` 为 0 errors/0 warnings。
+- 影响：插件无法在容器内完成启用/推送验证（plan §7.3 为可选增强；不影响应用主功能）。
+- 规避/计划：插件已按官方 source 结构整理（`catalog.toml` + `yunx/desktop/` + translations），RPM 安装源目录；需在真实 Noctalia 会话对照官方 example 插件补齐运行时要求（可能为额外资源/清单字段），再复测启用与 `msg plugin ... state` 推送。
+- 状态：已记录；lint 与源注册已验证，运行时启用待复测。
+
 ## KI-003 托盘依赖 SNI host（Niri + Noctalia）
 - 现象：应用使用 AWT `SystemTray`（XWayland），要求桌面提供 StatusNotifierItem host；纯 Niri 无托盘。
 - 影响：无 SNI host 时"最小化到托盘"不可用；退出即退出。

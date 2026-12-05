@@ -1,0 +1,14 @@
+# Noctalia 插件源索引（path/git 源根目录要求 catalog.toml；每个子目录一个 [[plugin]] 行）。
+# 字段参考官方 official-plugins/catalog.toml；插件本身仍以 yunx/desktop/plugin.toml 为准。
+
+[[plugin]]
+id = "yunx/desktop"
+name = "YunX Desktop"
+version = "1.0.0"
+updated_at = 1796490000
+added_at = 1796490000
+author = "YunX-Linux"
+license = "AGPL-3.0-only"
+description = "YunX 下载状态与窗口控制集成（通过 yunxctl）"
+plugin_api = 3
+tags = ["yunx", "download"]

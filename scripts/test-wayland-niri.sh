@@ -77,7 +77,7 @@ if [ -z "$WAYLAND_SOCK" ]; then
     tail -40 /workdir/build/logs/niri.log | tee -a "$LOG"
     exit 2
 fi
-export WAYLAND_DISPLAY="$WAYLAND_SOCK"
+export WAYLAND_DISPLAY="$(basename "$WAYLAND_SOCK")"
 # niri 的 IPC socket 是独立的（日志：IPC listening on /tmp/.../niri.wayland-1.<pid>.sock）
 NIRI_IPC=$(find "$XDG_RUNTIME_DIR" -maxdepth 2 -type s -name "niri.*.sock" 2>/dev/null | head -1 || true)
 export NIRI_SOCKET="$NIRI_IPC"
@@ -97,6 +97,39 @@ sleep 6
 echo "noctalia alive: $(kill -0 "$NOCTALIA_PID" 2>/dev/null && echo yes || echo no)" | tee -a "$LOG"
 OWNER=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner org.freedesktop.Notifications 2>&1 || true)
 echo "notifications owner: $OWNER" | tee -a "$LOG"
+
+echo "=== [3b] Noctalia 插件：lint / 注册源 / 启用 / 推送" | tee -a "$LOG"
+noctalia plugins lint /workdir/packaging/noctalia-plugin/yunx/desktop 2>&1 | tee -a "$LOG"
+echo "--- 等待 Noctalia IPC 就绪（最多 60s）" | tee -a "$LOG"
+for _ in $(seq 1 60); do
+    if noctalia msg plugins list >/tmp/noc-list.log 2>&1; then break; fi
+    sleep 1
+done
+cat /tmp/noc-list.log | tee -a "$LOG" || true
+if grep -q "not running" /tmp/noc-list.log; then
+    echo "IPC 未就绪；运行时目录 socket：" | tee -a "$LOG"
+    find "$XDG_RUNTIME_DIR" -maxdepth 3 -type s 2>/dev/null | tee -a "$LOG"
+    pgrep -af noctalia | tee -a "$LOG" || true
+fi
+echo "--- source add:" | tee -a "$LOG"
+noctalia msg plugins source add yunx path /workdir/packaging/noctalia-plugin 2>&1 | tee -a "$LOG"
+echo "--- 等待插件索引（path 源后台导出）" | tee -a "$LOG"
+for _ in $(seq 1 30); do
+    noctalia msg plugins update yunx >/tmp/noc-update.log 2>&1 || true
+    if noctalia msg plugins list 2>/dev/null | grep -q "yunx/desktop"; then break; fi
+    sleep 1
+done
+noctalia msg plugins list 2>/dev/null | grep "yunx/desktop" | tee -a "$LOG" || true
+echo "--- enable:" | tee -a "$LOG"
+noctalia msg plugins enable yunx/desktop 2>&1 | tee -a "$LOG"
+sleep 2
+echo "--- list:" | tee -a "$LOG"
+noctalia msg plugins list 2>&1 | tee -a "$LOG"
+echo "--- push state:" | tee -a "$LOG"
+noctalia msg plugin yunx/desktop:bridge all state "42	download" 2>&1 | tee -a "$LOG"
+sleep 2
+echo "--- noctalia 日志中的插件相关行:" | tee -a "$LOG"
+grep -i -E "plugin|yunx" /workdir/build/logs/noctalia.log 2>/dev/null | tail -25 | tee -a "$LOG"
 
 echo "=== [4] X11 接入（niri 26.04 自带 Xwayland，监听 :0）" | tee -a "$LOG"
 for _ in $(seq 1 30); do [ -S /tmp/.X11-unix/X0 ] && break; sleep 1; done
@@ -159,6 +192,7 @@ niri msg --json outputs 2>&1 | head -c 300 | tee -a "$LOG"; echo | tee -a "$LOG"
 OK=1
 fail() { echo "断言失败：$1" | tee -a "$LOG"; OK=0; }
 grep -q "app_id.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "niri 未识别 app-id=com-yunx-app-MainKt"
+grep -q "0 errors, 0 warnings" /workdir/build/logs/wayland-niri-test.log || fail "Noctalia 插件 lint 未通过"
 grep -q "notifications owner: (true,)" /workdir/build/logs/wayland-niri-test.log || fail "Noctalia 通知守护未注册 org.freedesktop.Notifications"
 grep -q "running.*true" /workdir/build/logs/wayland-niri-test.log || fail "yunxctl status 未返回 running:true"
 grep -q "app alive after quit: no" /workdir/build/logs/wayland-niri-test.log || fail "应用未按 yunxctl quit 退出"
