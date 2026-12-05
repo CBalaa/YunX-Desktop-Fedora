@@ -14,12 +14,40 @@ import sys
 import dbus
 import dbus.service
 import dbus.mainloop.glib
-from gi.repository import GLib
+from gi.repository import GdkPixbuf, GLib
 
 ICON_NAME = "yunx-desktop"
 TITLE = "云析 YunX-Desktop"
 MENU_SHOW = 1
 MENU_QUIT = 2
+
+
+def build_icon_pixmap(path):
+    if not path:
+        return dbus.Array([], signature="(iiay)")
+    try:
+        pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 22, 22, True)
+        width = pixbuf.get_width()
+        height = pixbuf.get_height()
+        channels = pixbuf.get_n_channels()
+        rowstride = pixbuf.get_rowstride()
+        pixels = pixbuf.get_pixels()
+        data = []
+        for y in range(height):
+            for x in range(width):
+                offset = y * rowstride + x * channels
+                r = pixels[offset]
+                g = pixels[offset + 1]
+                b = pixels[offset + 2]
+                a = pixels[offset + 3] if channels == 4 else 255
+                # SNI ARGB32：按网络字节序 A,R,G,B
+                data.extend([a, r, g, b])
+        return dbus.Array(
+            [dbus.Struct((dbus.Int32(width), dbus.Int32(height), dbus.Array(data, signature="y")), signature="iiay")],
+            signature="(iiay)",
+        )
+    except Exception:
+        return dbus.Array([], signature="(iiay)")
 
 
 def emit(payload):
@@ -120,9 +148,10 @@ class Menu(dbus.service.Object):
 
 
 class SniItem(dbus.service.Object):
-    def __init__(self, bus, path, menu_path):
+    def __init__(self, bus, path, menu_path, icon_path=None):
         super().__init__(bus, path)
         self.menu_path = menu_path
+        self.icon_pixmap = build_icon_pixmap(icon_path)
 
     def _props(self):
         return {
@@ -133,7 +162,7 @@ class SniItem(dbus.service.Object):
             "IconName": dbus.String(ICON_NAME),
             "Menu": dbus.ObjectPath(self.menu_path),
             "ItemIsMenu": dbus.Boolean(True),
-            "IconPixmap": dbus.Array([], signature="(iiay)"),
+            "IconPixmap": self.icon_pixmap,
             "ToolTip": dbus.Struct((dbus.String(ICON_NAME), dbus.Array([], signature="(iiay)"), dbus.String(TITLE), dbus.String("云析下载")), signature="sa(iiay)ss"),
         }
 
@@ -173,7 +202,8 @@ def main():
     service_name = "org.kde.StatusNotifierItem-" + str(os.getpid()) + "-1"
     bus_name = dbus.service.BusName(service_name, bus)
     menu = Menu(bus, "/MenuBar")
-    item = SniItem(bus, "/StatusNotifierItem", "/MenuBar")
+    icon_path = sys.argv[1] if len(sys.argv) > 1 else None
+    item = SniItem(bus, "/StatusNotifierItem", "/MenuBar", icon_path)
     watcher = bus.get_object("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher")
     watcher_iface = dbus.Interface(watcher, "org.kde.StatusNotifierWatcher")
     watcher_iface.RegisterStatusNotifierItem(dbus.String(service_name))

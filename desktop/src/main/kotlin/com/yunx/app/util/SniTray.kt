@@ -44,8 +44,9 @@ object SniTray {
             Log.w(TAG, "SNI helper 脚本缺失")
             return false
         }
+        val icon = iconFile()
         val proc = runCatching {
-            ProcessBuilder("python3", helper.absolutePath)
+            ProcessBuilder("python3", helper.absolutePath, icon?.absolutePath ?: "")
                 .redirectErrorStream(true)
                 .start()
         }.getOrNull() ?: return false
@@ -90,6 +91,18 @@ object SniTray {
             cached.parentFile?.mkdirs()
             stream.use { input -> cached.outputStream().use { input.copyTo(it) } }
             cached.setExecutable(true, false)
+            cached
+        }.getOrNull()?.takeIf { it.isFile }
+    }
+
+    /** 应用图标提取为文件，供 helper 生成 SNI IconPixmap */
+    private fun iconFile(): File? {
+        val cached = File(AppContext.cacheDir, "sni_icon.png")
+        if (cached.isFile) return cached
+        return runCatching {
+            val stream = SniTray::class.java.getResourceAsStream("/icon.png") ?: return null
+            cached.parentFile?.mkdirs()
+            stream.use { input -> cached.outputStream().use { input.copyTo(it) } }
             cached
         }.getOrNull()?.takeIf { it.isFile }
     }
