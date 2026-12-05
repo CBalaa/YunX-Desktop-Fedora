@@ -51,12 +51,14 @@ fun CloseConfirmDialog(
     visible: Boolean,
     /** 是否为「有下载任务」场景（true=突出最小化到托盘，退出标为「仍然退出」） */
     hasActiveDownloads: Boolean,
+    /** 本平台是否有可用托盘宿主（Linux + Niri/Noctalia 默认没有，见 TrayManager.isSupportedOnThisPlatform） */
+    trayAvailable: Boolean = true,
     onDismiss: (choice: CloseChoice, remember: Boolean) -> Unit,
 ) {
     var rememberChoice by remember { mutableStateOf(false) }
-    // 默认选中：有下载任务时默认选「最小化到托盘」，否则默认「退出」
-    var selected by remember(hasActiveDownloads) {
-        mutableStateOf(if (hasActiveDownloads) CloseChoice.TRAY else CloseChoice.EXIT)
+    // 默认选中：有下载任务且有托盘时默认选「最小化到托盘」，否则默认「退出」
+    var selected by remember(hasActiveDownloads, trayAvailable) {
+        mutableStateOf(if (hasActiveDownloads && trayAvailable) CloseChoice.TRAY else CloseChoice.EXIT)
     }
 
     FadeAlertDialog(
@@ -76,9 +78,15 @@ fun CloseConfirmDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 val options = if (hasActiveDownloads) {
-                    listOf(CloseChoice.TRAY to "最小化到系统托盘（继续下载）", CloseChoice.EXIT to "仍然退出（停止下载）")
+                    listOfNotNull(
+                        if (trayAvailable) CloseChoice.TRAY to "最小化到系统托盘（继续下载）" else null,
+                        CloseChoice.EXIT to "仍然退出（停止下载）"
+                    )
                 } else {
-                    listOf(CloseChoice.EXIT to "退出应用", CloseChoice.TRAY to "最小化到系统托盘")
+                    listOfNotNull(
+                        CloseChoice.EXIT to "退出应用",
+                        if (trayAvailable) CloseChoice.TRAY to "最小化到系统托盘" else null
+                    )
                 }
 
                 options.forEach { (choice, label) ->

@@ -1,0 +1,34 @@
+# Noctalia v5 插件清单（草案，未在真实 Noctalia 上验证；见 README.md）。
+# 依据 docs/porting/research/DESKTOP_INTEGRATION.md §5.4 的清单字段与 plugin_api=3。
+id          = "yunx/desktop"
+name        = "YunX Desktop"
+version     = "1.0.0"
+plugin_api  = 3
+author      = "YunX-Linux"
+license     = "AGPL-3.0-only"
+description = "YunX 下载状态与窗口控制集成（通过 yunxctl）"
+tags        = ["yunx", "download"]
+
+[[service]]
+id    = "bridge"
+name  = "YunX bridge"
+entry = "bridge.luau"
+
+[[widget]]
+id    = "status"
+name  = "YunX"
+entry = "widget.luau"
+
+[[panel]]
+id     = "downloads"
+name   = "下载与状态"
+entry  = "panel.luau"
+width  = 420
+height = "content"
+max_height = 640
+
+[[setting]]
+key       = "refresh_ms"
+type      = "int"
+default   = 1000
+label     = "刷新间隔（毫秒）"

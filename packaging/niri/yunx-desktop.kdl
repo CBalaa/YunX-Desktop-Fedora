@@ -1,0 +1,22 @@
+// YunX-Desktop 的 Niri 窗口规则（可选，复制到 ~/.config/niri/config.kdl 的 window-rule 列表里）。
+//
+// app-id 证据：Xvfb 实测 WM_CLASS = com-yunx-app-MainKt（来自 JVM 主类 com.yunx.app.MainKt，
+// JVM/AWT 把主类名中的 "." 替换成 "-"）。Niri 对 XWayland 应用取 WM_CLASS 的 class 段作为 app-id，
+// 因此这里用 ^...$ 锚定（Niri 的 app-id 匹配是正则、默认任意位置匹配，不锚定会误伤）。
+//
+// 说明：open-floating / open-on-workspace / default-column-width 等只在「开窗时」生效，
+// 修改后需要重开窗口；RPM 安装的 .desktop 已带 StartupWMClass=com-yunx-app-MainKt。
+
+window-rule {
+    match app-id=r#"^com-yunx-app-MainKt$"#
+    // 应用默认窗口 1100x760；平铺布局下用比例宽度适配不同分辨率。
+    // 如需固定像素宽度，改成 default-column-width { fixed 1100; }
+    default-column-width { proportion 0.62; }
+}
+
+// 可选：以浮动窗口打开（需要固定位置/尺寸时取消注释；仅开窗时生效）
+// window-rule {
+//     match app-id=r#"^com-yunx-app-MainKt$"#
+//     open-floating true
+//     default-floating-position x=80 y=80
+// }

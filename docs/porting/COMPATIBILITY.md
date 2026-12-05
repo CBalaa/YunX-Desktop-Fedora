@@ -12,14 +12,14 @@
 | 3 | SQLite | 裁剪 `libs/sqlite-jdbc-...-win.jar` | 官方 `org.xerial:sqlite-jdbc:3.47.1.0` | 已验证（Phase 1：86 单测含 DB/DAO 用例通过） | 容器内单测 + 启动后 DB 读写 |
 | 4 | 凭证保护 | DPAPI（`DbKeyStore`/`CredentialCipher`） | Windows=DPAPI / Linux=Secret Service（`ss:v1`，`secret-tool`），无密钥环时禁用该档；普通档=本机派生密钥 | 已实现，待有密钥环的真实桌面验证（容器内无密钥环，验证降级路径） | 单测 + 无 Secret Service 场景降级验证 + 真实 GNOME/KWallet 环境复测 |
 | 5 | 单实例/唤醒已有窗口 | named mutex + `FindWindow` + 注册表 | `XDG_RUNTIME_DIR` 文件锁 + 本地 socket `activate` | 已验证（Phase 2.5，双实例测试通过） | 双实例启动测试 |
-| 6 | 托盘 | Win32 Shell_NotifyIcon + 自绘菜单 | AWT SystemTray（依赖 SNI host，如 Noctalia） | 待移植 | 有 SNI host 环境验证；无则禁用并提示 |
-| 7 | 通知 | Windows Toast（`WindowsToastNotifier`） | Freedesktop D-Bus `org.freedesktop.Notifications` | 待移植 | `gdbus`/通知守护进程下验证 |
+| 6 | 托盘 | Win32 Shell_NotifyIcon + 自绘菜单 | Linux 默认不提供（Niri+Noctalia 仅 SNI，AWT 是 XEmbed）；`YUNX_TRAY=1` 时才探测 | 降级（按设计，ADR-020） | 无托盘宿主时"最小化到托盘"不展示、关闭行为回退 |
+| 7 | 通知 | Windows Toast（`WindowsToastNotifier`） | `notify-send`（Freedesktop Notifications）；开始/结束各一条，缺失降级 | 已实现（无守护进程环境验证降级路径） | 真实 Noctalia/GNOME 会话复测 |
 | 8 | 文件/文件夹选择器 | Win32 对话框 + `picker/PositionPicker.cs` | XDG Desktop Portal 优先，AWT FileDialog 回退 | 待移植 | 保存/打开目录流程手测 |
 | 9 | 外部打开/定位文件 | `ShellExecute`/explorer | `xdg-open` / `Desktop.open` | 部分（`Desktop.open` 已有） | 打开文件/链接 |
-| 10 | 剪贴板 | AWT + Win32 | AWT（X11/XWayland）；必要时 `wl-clipboard` | 部分 | 复制/粘贴文本、URL |
-| 11 | 保持唤醒 | `SetThreadExecutionState` | `systemd-inhibit`（无则降级并提示） | 待移植 | 下载中休眠抑制检查 |
+| 10 | 剪贴板 | AWT + Win32 | AWT 系统剪贴板（X11/XWayland） | 已验证（AWT 链路；Wayland 原生 data-source 待真实会话） | 复制/粘贴文本、URL |
+| 11 | 保持唤醒 | `SetThreadExecutionState` | `systemd-inhibit --what=sleep --mode=block` 子进程 | 已实现（容器无 logind，验证为降级日志；真实会话复测） | 下载中休眠抑制检查 |
 | 12 | 系统代理 | WinHTTP/IE 设置 + 注册表 | 环境变量/`gsettings`/Portal（只读） | 待移植 | 设置代理后下载验证 |
-| 13 | 浏览器 Cookie 导入 | DPAPI 解密 Chrome/Edge | Linux Chrome 加密（Secret Service）读取，失败显式提示 | 待移植 | 导入登录态验证 |
+| 13 | 浏览器 Cookie 导入 | DPAPI 解密 Chrome/Edge | Linux 暂未迁移导入器（JCEF 自身登录态可用）；入口按能力禁用并提示 | 待移植（Phase 4.2 未覆盖；列为后续） | 导入登录态验证 |
 | 14 | JCEF 内嵌浏览器 | 下载/解包 Windows natives | `jcef-natives-linux-amd64` 同版本 | 部分已验证（Phase 1：Linux 原生包装载、Chromium 子进程启动；登录页/Cookie 待 Phase 4） | Xvfb 下加载登录页 + Cookie 持久化 |
 | 15 | JavaFX 媒体 | win classifier native | linux classifier + 系统 GStreamer（gtk3/nss 等） | 已移植待验证 | 音乐/视频预览 |
 | 16 | FFmpeg | 内嵌/自带二进制 | 系统 `ffmpeg/ffprobe/ffplay`（ffmpeg-free） | 已验证（检测/合轨路径；在线预览独立 ffplay 窗口） | 合并/转码/预览；缺失降级 |
@@ -27,12 +27,12 @@
 | 18 | 深色模式 | 注册表 `AppsUseLightTheme` | Portal `color-scheme`/GTK 设置 | 待移植 | 切换系统主题后应用跟随 |
 | 19 | 窗口特效（淡入淡出/圆角） | DWM/Win32 API | 无对应能力（Compose 侧降级，不做伪造） | 降级 | 视觉检查 + 代码路径确认 |
 | 20 | 标题栏（Mica/自绘） | `WindowsTitleBar` | 无 Mica；保持 Compose 默认标题栏/自绘降级 | 降级 | 截图检查 |
-| 21 | 窗口身份/规则 | 窗口类名/标题 | `app_id`/`WM_CLASS` 稳定值 + Niri 规则建议文档 | 待移植 | `xprop`/`niri msg windows` |
+| 21 | 窗口身份/规则 | 窗口类名/标题 | 实测 WM_CLASS=`com-yunx-app-MainKt`；`.desktop` StartupWMClass 对齐 + Niri 规则样例 | 已验证（Xvfb 探测；真实 Niri 侧 `niri msg` 复测待执行） | `xprop`/`niri msg windows` |
 | 22 | 输入法 | Windows IMM | XWayland IM（ibus/fcitx） | 待验证 | 真实 Niri/Noctalia 会话输入测试 |
 | 23 | HiDPI/缩放 | 每显示器 DPI | XWayland 缩放 + Skiko 参数 | 待验证 | 不同缩放比截图 |
 | 24 | 自动更新 | 下载 exe/自更新 | 首版禁用（RPM 由 dnf 更新），显式提示 | 降级/待定 | 设置页行为检查 |
-| 25 | 控制接口/CLI | 无 | 本地 socket + `yunxctl` | 待移植 | CLI 命令验证 |
-| 26 | Noctalia 插件 | 无 | 可选插件（失败不影响主功能） | 待移植（可选） | 插件加载验证 |
+| 25 | 控制接口/CLI | 无 | `$XDG_RUNTIME_DIR` Unix socket + `yunxctl`（status/show/quit/watch） | 已验证（T-018：三条命令实测通过） | CLI 命令验证 |
+| 26 | Noctalia 插件 | 无 | v5 Luau 插件草案（`packaging/noctalia-plugin/`） | 草案未验证（真实 Noctalia 需 lint/启用复测） | 插件加载验证 |
 
 ## 降级原则
 

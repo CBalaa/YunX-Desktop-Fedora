@@ -184,6 +184,14 @@ object UpdateChecker {
     fun currentVersion(): String = PC_VERSION
 
     /**
+     * 是否支持应用内自更新。
+     *
+     * Linux 首版发布于 RPM，更新由发行版包管理器（dnf）负责；GitHub Release 资产里也只有 Windows
+     * 安装包，应用内下载/替换既不可行也不符合 distro 惯例，因此 Linux 返回 false（ADR-022）。
+     */
+    fun isSelfUpdateSupported(): Boolean = com.yunx.app.platform.Platform.isWindows
+
+    /**
      * 请求 GitHub 最新 Release。
      * [includePrerelease] = true 时改走预发布通道（Release 列表接口，按发布时间倒序取第一条非 Draft 版本），
      * 这样标了 Pre-release 的版本也会被当成可更新版本；false 时走 `/releases/latest`（GitHub 只给正式版）。

@@ -1,0 +1,47 @@
+name: linux-ci
+
+on:
+  push:
+    branches: [ main, port/linux-x86_64 ]
+  pull_request:
+  workflow_dispatch:
+
+# Linux（x86_64）移植版的持续集成：在 Ubuntu runner 上做编译 + 单元测试。
+# 说明：正式发布构建/打包在 Fedora 45 容器内完成（见 scripts/package-linux.sh 与 docs/porting/DECISIONS.md ADR-013），
+# 这里只保证 Linux 目标代码可编译、单测通过；Windows 构建仍由上游既有 workflow 负责。
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: ${{ runner.os }}-gradle-
+
+      - name: Compile (Linux target)
+        run: ./gradlew --console=plain :desktop:compileKotlin :desktop:compileTestKotlin
+
+      - name: Unit tests (Linux, headless)
+        run: ./gradlew --console=plain :desktop:test
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-test-reports
+          path: desktop/build/reports/tests/test
+          if-no-files-found: warn

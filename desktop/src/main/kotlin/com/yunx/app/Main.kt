@@ -75,6 +75,8 @@ fun main(args: Array<String>) {
     }
     // 第一个实例：Linux 下启动本地 socket 监听，供后续实例唤醒主窗口（Windows 内部为空操作）
     SingleInstance.startActivationListener()
+    // 本地控制接口（plan §7.1）：yunxctl / Noctalia 插件用（Linux 专用）
+    com.yunx.app.control.ControlServer.start()
 
     // ★ 老旧 / 基础显示适配器（如 ATI Radeon 3000）上，OPENGL(ANGLE) 会出现「界面有形状、
     //   但一个文字都不渲染」，这类设备由 [RenderApiChooser] 自动退到 SOFTWARE。
@@ -131,14 +133,17 @@ fun main(args: Array<String>) {
         // 与代理同一时机装配，读取「设置 → 实验性功能」的持久化值，下载任务开始前即生效。
         com.yunx.app.data.download.DownloadTuning.applyFrom(settings)
     }
-    // 原生暗色模式：让 Win32 原生菜单（托盘右键）跟随系统暗色。必须在创建任何窗口前调用。
-    DarkMode.enable()
+    // 原生暗色模式（Windows 专用：让 Win32 原生菜单/托盘右键跟随系统暗色）。
+    // Linux 由 Compose 主题处理深浅色，不加载 darkmode.dll（避免无谓的加载失败日志）。
+    if (isWindows) DarkMode.enable()
     // 迅雷设备指纹（进程启动时初始化一次，等价原 Application.onCreate）
     XunleiDeviceFingerprint.init()
 
     // 诊断模式：--jcef-smoke [url]，创建内嵌浏览器加载页面并输出 Cookie 统计后退出
-    if (args.contains("--jcef-smoke")) {
-        val url = args.firstOrNull { it.startsWith("http") } ?: "https://pan.quark.cn"
+    // 诊断模式：--jcef-smoke [url] 或环境变量 YUNX_JCEF_SMOKE=<url>（容器/无头环境用环境变量更方便）
+    val smokeEnv = System.getenv("YUNX_JCEF_SMOKE")?.takeIf { it.isNotBlank() }
+    if (args.contains("--jcef-smoke") || smokeEnv != null) {
+        val url = args.firstOrNull { it.startsWith("http") } ?: smokeEnv ?: "https://pan.quark.cn"
         runJcefSmoke(url)
         return
     }
@@ -167,6 +172,7 @@ fun main(args: Array<String>) {
             runCatching { HeadlessWebView.closeQuietly() }
             JcefHolder.disposeQuietly()
             com.yunx.app.util.SingleInstance.dispose()
+            com.yunx.app.control.ControlServer.stop()
         }
     )
 

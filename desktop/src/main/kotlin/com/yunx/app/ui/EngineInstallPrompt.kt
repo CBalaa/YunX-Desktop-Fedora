@@ -66,6 +66,8 @@ object EngineInstallPrompt {
      */
     fun ask(reason: Reason): Boolean {
         if (FfplayManager.currentPath() != null) return false
+        // Linux 的 ffmpeg/ffplay 由发行版包管理器提供（ADR-019），不弹"下载 Windows 精简版"的引导
+        if (!com.yunx.app.platform.Platform.isWindows) return false
         val repo = SettingsRepository()
         if (repo.ffmpegEngineAsked) return false
         repo.ffmpegEngineAsked = true

@@ -1,0 +1,102 @@
+# app-image 是 jpackage 产出的预编译产物（不参与 rpm 编译流程），其二进制没有 RPM 期望的
+# build-id 调试段；关闭 debuginfo 打包与 build-id 链接，避免 find-debuginfo 报错。
+%global debug_package %{nil}
+%global _build_id_links none
+
+Name:           yunx-desktop
+Version:        @VERSION@
+Release:        1%{?dist}
+Summary:        网盘分享链接解析与高速下载器（Linux 移植版）
+License:        AGPL-3.0-only
+URL:            https://github.com/tidain/YunX-Desktop
+Source0:        %{name}-%{version}.tar.gz
+
+# 目标平台：与上游一致的 x86_64（Compose Desktop / JCEF 原生库只有 x86_64 移植）
+ExclusiveArch:  x86_64
+
+# 运行时库依赖：JCEF（libcef）与 Skiko 动态链接的系统库（Fedora 45 包名）
+Requires:       gtk3
+Requires:       nss
+Requires:       nspr
+Requires:       atk
+Requires:       at-spi2-core
+Requires:       libdrm
+Requires:       libgbm
+Requires:       mesa-libGL
+Requires:       libX11
+Requires:       libX11-xcb
+Requires:       libxcb
+Requires:       libXcomposite
+Requires:       libXdamage
+Requires:       libXext
+Requires:       libXfixes
+Requires:       libXrandr
+Requires:       libxkbcommon
+Requires:       pango
+Requires:       cairo
+Requires:       alsa-lib
+Requires:       cups-libs
+Requires:       expat
+Requires:       dbus-libs
+Requires:       systemd-libs
+Requires:       libsecret
+Requires:       python3
+Requires:       xdg-utils
+Requires:       desktop-file-utils
+Requires:       hicolor-icon-theme
+
+# 增强能力：缺失时应用降级并提示（见 docs/porting/COMPATIBILITY.md）
+Recommends:     ffmpeg-free
+Recommends:     xdg-desktop-portal-gtk
+Recommends:     gnome-keyring
+
+%description
+云析（YunX-Desktop）用于解析各类网盘分享链接，并支持多线程高速下载、HLS 视频合并与内嵌浏览器登录。
+本包为 Linux（x86_64）移植版：使用 XDG 目录、遵循 Freedesktop 通知与 Secret Service，
+托盘/通知等桌面能力按宿主能力显式降级。
+
+%prep
+%setup -q
+
+%build
+# app-image 已在打包脚本中用 jpackage（Compose Desktop createDistributable）产出，此处无需编译
+
+%install
+rm -rf %{buildroot}
+mkdir -p %{buildroot}%{_libdir}/%{name}
+cp -a app/. %{buildroot}%{_libdir}/%{name}/
+
+# 启动入口：app-image 自带 bin/yunx-desktop，这里给一个稳定的 /usr/bin 链接
+install -d %{buildroot}%{_bindir}
+ln -s %{_libdir}/%{name}/bin/yunx-desktop %{buildroot}%{_bindir}/yunx-desktop
+
+# 控制 CLI（python3 实现，只访问本地 Unix socket）
+install -Dm755 yunxctl %{buildroot}%{_bindir}/yunxctl
+
+# Desktop Entry / 图标 / AppStream
+install -Dm644 yunx-desktop.desktop %{buildroot}%{_datadir}/applications/yunx-desktop.desktop
+install -Dm644 yunx-desktop-256.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/yunx-desktop.png
+install -Dm644 yunx-desktop-48.png %{buildroot}%{_datadir}/icons/hicolor/48x48/apps/yunx-desktop.png
+install -Dm644 yunx-desktop.metainfo.xml %{buildroot}%{_datadir}/metainfo/yunx-desktop.metainfo.xml
+
+%post
+update-desktop-database -q %{_datadir}/applications 2>/dev/null || :
+gtk-update-icon-cache -qf %{_datadir}/icons/hicolor 2>/dev/null || :
+
+%postun
+update-desktop-database -q %{_datadir}/applications 2>/dev/null || :
+gtk-update-icon-cache -qf %{_datadir}/icons/hicolor 2>/dev/null || :
+
+%files
+%license LICENSE
+%{_libdir}/%{name}
+%{_bindir}/yunx-desktop
+%{_bindir}/yunxctl
+%{_datadir}/applications/yunx-desktop.desktop
+%{_datadir}/icons/hicolor/256x256/apps/yunx-desktop.png
+%{_datadir}/icons/hicolor/48x48/apps/yunx-desktop.png
+%{_datadir}/metainfo/yunx-desktop.metainfo.xml
+
+%changelog
+* @DATE@ YunX-Linux maintainers <noreply@example.com> - @VERSION@-1
+- Linux 移植首版（Fedora 45 / Wayland）：XDG 目录、Secret Service、单实例 socket、JCEF 内嵌浏览器、系统 FFmpeg 探测。

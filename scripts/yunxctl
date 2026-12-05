@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""yunxctl：YunX-Linux 本地控制命令行（plan §7.2）。
+
+通过 Unix domain socket（$XDG_RUNTIME_DIR/yunx-desktop-control.sock）与运行中的应用通信，
+只暴露 status / show / quit / watch 四个只读或安全命令，不涉及账号与 Cookie。
+
+用法：
+  yunxctl status                 # 打印 JSON 状态
+  yunxctl show                   # 把主窗口还原到前台
+  yunxctl quit                   # 正常退出应用
+  yunxctl watch [--format tsv]   # 每秒打印一次状态（供 Noctalia 插件/脚本消费）
+
+退出码：0 成功；2 应用未运行或控制接口不可用；3 协议/其他错误。
+"""
+import json
+import os
+import socket
+import sys
+import time
+
+
+def runtime_dir():
+    value = os.environ.get("XDG_RUNTIME_DIR")
+    if value:
+        return value
+    data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return os.path.join(data_home, "yunx-run")
+
+
+def socket_path():
+    return os.path.join(runtime_dir(), "yunx-desktop-control.sock")
+
+
+def call(command):
+    path = socket_path()
+    if not os.path.exists(path):
+        raise FileNotFoundError(path)
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.settimeout(5.0)
+        sock.connect(path)
+        sock.sendall((command + "\n").encode("utf-8"))
+        data = b""
+        while True:
+            chunk = sock.recv(65536)
+            if not chunk:
+                break
+            data += chunk
+    return data.decode("utf-8", "replace").strip()
+
+
+def fail(message, code=3):
+    print("yunxctl: " + message, file=sys.stderr)
+    return code
+
+
+def watch(fmt):
+    while True:
+        try:
+            raw = call("status")
+        except FileNotFoundError:
+            return fail("云析未运行（找不到控制接口：" + socket_path() + "）", 2)
+        if fmt == "tsv":
+            obj = json.loads(raw)
+            row = [str(obj.get("pid", "")), str(obj.get("version", "")),
+                   str(obj.get("platform", "")), str(obj.get("running", False))]
+            print("\t".join(row), flush=True)
+        else:
+            print(raw, flush=True)
+        time.sleep(1.0)
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__.strip())
+        return 0
+    command = argv[1]
+    if command in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    if command == "watch":
+        fmt = "json"
+        if "--format" in argv:
+            fmt = argv[argv.index("--format") + 1]
+        try:
+            return watch(fmt) or 0
+        except KeyboardInterrupt:
+            return 0
+    if command in ("status", "show", "quit"):
+        try:
+            print(call(command))
+            return 0
+        except FileNotFoundError:
+            return fail("云析未运行或控制接口不可用（" + socket_path() + "）", 2)
+        except OSError as exc:
+            return fail("与控制接口通信失败：" + str(exc), 2)
+    return fail("未知命令：" + command, 3)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

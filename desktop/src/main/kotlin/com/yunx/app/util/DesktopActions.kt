@@ -72,16 +72,29 @@ object DesktopActions {
             }.getOrNull()
             if (ret != null && com.sun.jna.Pointer.nativeValue(ret.toPointer()) > 32L) return true
         }
+        if (com.yunx.app.platform.Platform.isLinux) {
+            // Linux 没有"在文件管理器中选中某文件"的统一接口：退化为打开其所在目录（用户可接受）
+            return openDirectory(file.parentFile?.absolutePath ?: file.absolutePath)
+        }
         return runCatching {
             ProcessBuilder("explorer.exe", "/select,", file.absolutePath).start()
             true
         }.getOrDefault(false)
     }
 
-    /** 在资源管理器中打开目录（不存在时先创建） */
+    /** 在文件管理器中打开目录（不存在时先创建） */
     fun openDirectory(path: String): Boolean {
         val dir = File(path)
         if (!dir.isDirectory && !dir.mkdirs()) return false
+        if (com.yunx.app.platform.Platform.isLinux) {
+            // Linux：优先 xdg-open（走桌面门户/GIO），失败再退回 Desktop.open
+            val opened = runCatching {
+                ProcessBuilder("xdg-open", dir.absolutePath).start().waitFor(10, java.util.concurrent.TimeUnit.SECONDS)
+                true
+            }.getOrElse { false }
+            if (opened) return true
+            return runCatching { java.awt.Desktop.getDesktop().open(dir); true }.getOrDefault(false)
+        }
         return runCatching {
             ProcessBuilder("explorer.exe", dir.absolutePath).start()
             true
@@ -118,6 +131,16 @@ object DesktopActions {
      * 拿不到启动器 exe（开发运行 `gradle run`）时返回 false，由调用方提示手动重启。
      */
     fun restartApp(): Boolean {
+        if (com.yunx.app.platform.Platform.isLinux) {
+            // Linux：jpackage app-image 的启动器在 jpackage.app-path（<root>/bin/yunx-desktop）；
+            // 开发运行拿不到启动器时返回 false，由调用方提示手动重启。用 sh 延迟 2 秒拉起，避开数据库/缓存竞争。
+            val launcher = System.getProperty("jpackage.app-path")?.let { File(it) }?.takeIf { it.isFile } ?: return false
+            return runCatching {
+                ProcessBuilder("/bin/sh", "-c", "sleep 2; exec \"$" + "{launcher.absolutePath}\"").start()
+                Log.i("YunX-Restart", "已安排重启：${launcher.absolutePath}")
+                true
+            }.onFailure { Log.w("YunX-Restart", "重启失败：${it.message}") }.getOrDefault(false)
+        }
         val exe = launcherExe() ?: return false
         return runCatching {
             // 用 cmd 延迟启动：本进程马上就会退出，必须等它把文件句柄都放掉。
@@ -140,11 +163,26 @@ object DesktopActions {
      * @return 是否成功发起
      */
     fun shutdownComputer(seconds: Int = 0): Boolean {
-        if (!WindowsTitleBar.isWindows) return false
+        if (WindowsTitleBar.isWindows) {
+            return runCatching {
+                ProcessBuilder("shutdown", "/s", "/t", seconds.coerceAtLeast(0).toString()).start()
+                true
+            }.getOrDefault(false)
+        }
+        // Linux：走 systemctl（logind/polkit 对本地会话用户放行；无 systemd 或权限不足则失败返回 false）
+        if (!com.yunx.app.platform.Platform.isLinux) return false
+        val delaySeconds = seconds.coerceAtLeast(0)
         return runCatching {
-            ProcessBuilder("shutdown", "/s", "/t", seconds.coerceAtLeast(0).toString()).start()
+            val cmd = if (delaySeconds > 0) {
+                listOf("systemctl", "poweroff", "--no-block", "+${delaySeconds / 60}s")
+            } else {
+                listOf("systemctl", "poweroff", "--no-block")
+            }
+            val proc = ProcessBuilder(cmd).redirectErrorStream(true).start()
+            proc.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)
+            Log.i("YunX-Power", "关机请求已发送：${cmd.joinToString(" ")}")
             true
-        }.getOrDefault(false)
+        }.onFailure { Log.w("YunX-Power", "Linux 关机失败：${it.message}") }.getOrDefault(false)
     }
 
     /** 便携版/安装版的启动器 exe：优先 jpackage 注入的路径，否则取工作目录下的 YunX-Desktop.exe */

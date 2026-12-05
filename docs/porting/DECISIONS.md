@@ -104,3 +104,27 @@
 - 理由：避免随包分发 50–90MB Windows 二进制、避免许可与供应链问题；与 distro 打包惯例一致（plan §3.3/§3.4）。
 - 风险：用户未装 ffmpeg 时预览/合轨能力下降（有显式提示与纯 Java 兜底，不静默失败）。
 - 状态：已采纳并实施（Phase 3.3/3.4，单测 T-013/T-014 验证）。
+## ADR-020 Linux 首版不提供系统托盘（如实禁用，不伪造）
+- 背景：AWT `SystemTray` 在 Linux 走 XEmbed 协议；Niri 无内置托盘，Noctalia 的托盘组件只做 SNI（StatusNotifierItem）宿主（见 research/DESKTOP_INTEGRATION.md §6/§7），XEmbed 图标不会被显示。
+- 决定：`TrayManager.isSupportedOnThisPlatform()` 在 Linux 默认返回 false（除非用户显式设置 `YUNX_TRAY=1`，用于确有 XEmbed 托盘的会话）；"关闭时最小化到托盘"在 Linux 不展示，关闭行为回退为退出/退出确认；持久化为 TRAY 时运行时按退出处理并提示。首版不做自研 SNI/DBusMenu JNI 层（plan 允许降级）。
+- 风险：Linux 用户不能"隐藏到托盘继续下载"；Phase 7 的 `yunxctl` 与 Noctalia 插件可作为替代入口。
+- 状态：已采纳并实施（Phase 5.5）。
+
+## ADR-021 Linux 通知与阻止休眠使用系统 CLI
+- 背景：Windows 用 Toast 与 SetThreadExecutionState；Linux 对应 Freedesktop Notifications 与 logind 抑制。
+- 决定：通知用 `notify-send`（Noctalia/GNOME 自带通知守护进程，调研已确认不需要 mako/dunst）；阻止休眠用 `systemd-inhibit --what=sleep --mode=block ... sleep infinity` 子进程，释放时结束。两者都是增强能力：命令缺失/无会话总线/无 logind 时只记日志并降级，不影响下载主链路。下载进度通知在 Linux 不做高频刷新，仅开始/结束各一条。
+- 状态：已采纳并实施（Phase 5.4、5.7）。
+## ADR-022 Linux 禁用应用内自更新
+- 背景：上游更新器只下载 GitHub Release 中的 Windows 资产并替换本地文件；Linux 首版以 RPM 交付，更新应由 dnf 负责。
+- 决定：`UpdateChecker.isSelfUpdateSupported()` 在 Linux 返回 false；启动检查更新直接跳过；设置页"检查更新"在 Linux 只提示版本与 `dnf upgrade yunx-desktop`，不弹下载弹窗；不伪造/不下载 Windows 包。
+- 状态：已采纳并实施（Phase 8.4）。
+
+## ADR-023 Linux 打包：app-image + tar.gz + 手写 RPM spec
+- 背景：jpackage 的 RPM 目标不满足 Fedora 打包惯例（`%files`/AppStream/依赖/脚本），且 jpackage 参数不支持非 ASCII 描述（上游已踩过）。
+- 决定：用 `jpackage`（Compose `createDistributable`）产出 app-image，`scripts/package-linux.sh` 将其封成 tar.gz，并用 `rpmbuild` + `packaging/linux/yunx-desktop.spec.in` 构建 RPM：应用装 `/usr/lib64/yunx-desktop`、入口 `/usr/bin/yunx-desktop`、`/usr/bin/yunxctl`、`.desktop`（带 `StartupWMClass=com-yunx-app-MainKt`）、hicolor 图标、AppStream metainfo、AGPL 许可证。预编译产物无 build-id，spec 关闭 debuginfo/build-id 打包。
+- 风险/未做：安装/卸载实测需 root（本任务约束禁止改动系统），RPM 仅做 `rpm -qlp`/`--requires`/`desktop-file-validate` 静态校验；包体 220MB 偏大（JCEF 原生库 132MB），后续可裁剪。
+- 状态：已采纳并实施（Phase 8.1–8.3；测试 T-017）。
+
+## ADR-024 本地控制接口与 Niri app-id
+- 决定：控制接口用 Unix socket 行协议（`status`/`show`/`quit`），仅本用户可访问；`yunxctl` 为 python3 CLI（Fedora 基础系统自带）。Niri 集成以实测 app-id `com-yunx-app-MainKt` 为准，`.desktop` 的 `StartupWMClass` 与之对齐；Noctalia 插件为可选草案（未验证，失败不影响主功能）。
+- 状态：已采纳并实施（Phase 6.2、7.1–7.2；测试 T-018/T-019）。

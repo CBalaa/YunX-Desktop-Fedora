@@ -24,6 +24,21 @@ object TrayManager {
         get() = trayIcon != null
 
     /**
+     * 当前平台是否有可用的托盘宿主。
+     *
+     * - Windows：AWT SystemTray 恒可用（Explorer 提供托盘）；
+     * - Linux：AWT 托盘走 XEmbed 协议，Niri + Noctalia 只提供 SNI（StatusNotifierItem），
+     *   **不会**显示 XEmbed 图标（见 docs/porting/research/DESKTOP_INTEGRATION.md §6/§7）。
+     *   因此默认不可用；只有用户明确设置了 `YUNX_TRAY=1`（例如在 Xfce/KDE 等有 XEmbed 托盘的会话里）才启用。
+     *   不伪造托盘：不可用时"最小化到托盘"选项不展示，关闭行为回退为退出提示。
+     */
+    fun isSupportedOnThisPlatform(): Boolean {
+        if (!SystemTray.isSupported()) return false
+        if (!com.yunx.app.platform.Platform.isLinux) return true
+        return System.getenv("YUNX_TRAY") == "1"
+    }
+
+    /**
      * 安装托盘图标。
      * @param image 图标
      * @param onLeftClick 左键单击回调

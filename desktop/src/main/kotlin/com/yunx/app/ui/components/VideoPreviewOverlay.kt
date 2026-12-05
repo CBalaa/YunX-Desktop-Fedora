@@ -807,7 +807,10 @@ private fun prepareSource(media: VideoMedia): PreviewSource? {
 private fun resolveUseFfplay(): Boolean = when (
     SettingsRepository().previewEngine
 ) {
-    SettingsRepository.PREVIEW_JAVA_FX -> false
+    // Linux 上 JavaFX 媒体依赖 FFmpeg 4.x 兼容库（Fedora 45 默认没有）；不可用时显式回退 ffplay，
+    // 而不是让用户看到"选了内置播放器却黑屏"——同时日志与设置页都有提示。
+    SettingsRepository.PREVIEW_JAVA_FX ->
+        if (!com.yunx.app.data.preview.JavaFxMediaSupport.isAvailable()) FfplayManager.locate() != null else false
     SettingsRepository.PREVIEW_FFPLAY -> true
     else -> FfplayManager.locate() != null
 }

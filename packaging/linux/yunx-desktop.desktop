@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=YunX-Desktop
+Name[zh_CN]=云析 YunX-Desktop
+GenericName=网盘下载器
+GenericName[zh_CN]=网盘下载器
+Comment=Parse cloud-drive share links and download at high speed
+Comment[zh_CN]=网盘分享链接解析与高速下载器
+Exec=yunx-desktop %U
+TryExec=yunx-desktop
+Icon=yunx-desktop
+Terminal=false
+Categories=Network;FileTransfer;Utility;
+StartupNotify=true
+StartupWMClass=__WM_CLASS__
+Keywords=netdisk;download;yunx;quark;baidu;xunlei;
+Keywords[zh_CN]=网盘;下载;云析;夸克;百度;迅雷;

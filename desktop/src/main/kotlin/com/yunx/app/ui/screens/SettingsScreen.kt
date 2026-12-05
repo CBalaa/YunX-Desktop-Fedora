@@ -370,7 +370,11 @@ fun SettingsScreen(
         SettingsItem(
             icon = Icons.Outlined.SystemUpdate,
             title = "检查更新",
-            description = "检查 GitHub 是否有新版本可用",
+            description = if (UpdateChecker.isSelfUpdateSupported()) {
+                "检查 GitHub 是否有新版本可用"
+            } else {
+                "Linux 版通过发行版包管理器更新（dnf upgrade yunx-desktop）"
+            },
             onClick = {
                 scope.launch {
                     SnackbarController.show("正在检查更新…")
@@ -379,7 +383,11 @@ fun SettingsScreen(
                     if (release == null) {
                         SnackbarController.show("检查更新失败，请检查网络")
                     } else if (UpdateChecker.compareVersions(release.tagName, current) > 0) {
-                        updateRelease = release
+                        if (UpdateChecker.isSelfUpdateSupported()) {
+                            updateRelease = release
+                        } else {
+                            SnackbarController.show("发现新版本 ${release.tagName}：请执行 sudo dnf upgrade yunx-desktop")
+                        }
                     } else {
                         SnackbarController.show("已是最新版本")
                     }

@@ -6,6 +6,9 @@ import com.yunx.app.util.DesktopActions
 import com.yunx.app.util.DiagnosticLog
 import com.yunx.app.util.Log
 import com.yunx.app.util.LogRedactor
+import com.yunx.app.platform.Platform
+import com.yunx.app.util.LinuxNotifications
+import com.yunx.app.util.SystemKeepAwake
 import com.yunx.app.util.WindowsKeepAwake
 import com.yunx.app.util.WindowsToastNotifier
 import com.yunx.app.data.db.DownloadTaskDao
@@ -462,7 +465,9 @@ class DownloadManager(
         // 不再另算一套 EMA —— 否则两处数字永远对不上
         val speed = _stats.value.values.sumOf { it.speed }
         val speedText = if (showSpeedProvider() && speed > 0) "${formatSpeed(speed)} ↓" else ""
-        WindowsToastNotifier.updateProgress(doneSum, totalSum, line1, statusLine, speedText, "正在下载")
+        // Linux：系统通知不做高频进度刷新（D-Bus 进度需要 replace-id 与通知规格支持，且每 250ms 一条会刷屏），
+        // 只在开始/结束时发通知；Windows 保持上游的 Toast 进度行为。
+        if (Platform.isWindows) WindowsToastNotifier.updateProgress(doneSum, totalSum, line1, statusLine, speedText, "正在下载")
     }
 
     private fun formatSize(bytes: Long): String {
@@ -1032,17 +1037,25 @@ class DownloadManager(
 
     /** 任务开始/结束计数 + Windows 系统集成（阻止休眠 / 通知中心进度） */
     private suspend fun onTaskStarted(id: Long) {
-        activeTaskCount.getAndIncrement()
-        if (keepAwakeProvider()) WindowsKeepAwake.acquire()
-        WindowsToastNotifier.sessionStart()
+        val count = activeTaskCount.incrementAndGet()
+        if (keepAwakeProvider()) SystemKeepAwake.acquire()
+        if (Platform.isWindows) {
+            WindowsToastNotifier.sessionStart()
+        } else if (Platform.isLinux && count == 1) {
+            LinuxNotifications.notify("云析 下载开始", "下载期间将阻止系统休眠；完成后会再通知一次")
+        }
     }
 
     private fun onTaskFinished(id: Long) {
         toastMeta.remove(id)
         if (activeTaskCount.decrementAndGet() <= 0) {
             activeTaskCount.set(0)
-            WindowsKeepAwake.release()
-            WindowsToastNotifier.sessionEnd()
+            SystemKeepAwake.release()
+            if (Platform.isWindows) {
+                WindowsToastNotifier.sessionEnd()
+            } else if (Platform.isLinux) {
+                LinuxNotifications.notify("云析 下载完成", "全部下载任务已结束，系统已恢复正常休眠策略")
+            }
         }
     }
 

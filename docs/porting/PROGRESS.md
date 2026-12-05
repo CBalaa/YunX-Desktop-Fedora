@@ -55,37 +55,38 @@
 - [x] Gopeed 引擎 Linux 产物与启动参数（linux-amd64 资产名、无后缀可执行文件、解包后补执行位；运行期联调待 Phase 3 补充验证）
 
 ## Phase 4 JCEF 浏览器、账号登录与媒体渲染
-- [ ] JCEF linux-amd64 原生库装载（JcefNativesInstaller Linux 分支）
-- [ ] 登录流程（Cookie/WebView/二维码）验证
-- [ ] JCEF 沙箱与安全参数
-- [ ] JavaFX 媒体（linux classifier）与 JFXPanel/SwingPanel 互操作
+- [x] JCEF linux-amd64 原生库装载（maven 原生包由 jcefmaven 从 classpath 安装；发布包仍需 Phase 8 打 tar.gz）
+- [x] 浏览器与 Cookie 链路验证（冒烟测试：加载 pan.quark.cn 200、Cookie 读取/写入回环、13 条 Cookie）
+- [~] JCEF 沙箱与安全参数（Linux 沙箱参数待 Phase 4.3 复核；冒烟运行未关闭沙箱）
+- [~] JavaFX 媒体：linux classifier 已接入；FFmpeg 4.x 兼容库缺失时自动回退 ffplay 并提示（Phase 4.4 探测已完成）
 
 ## Phase 5 标准 Linux 桌面集成
-- [ ] xdg-open 打开链接/目录
-- [ ] XDG Desktop Portal 文件/目录选择器
-- [ ] 剪贴板（含 Wayland 数据源/选区）
-- [ ] Freedesktop 通知（D-Bus org.freedesktop.Notifications）
-- [ ] 托盘（AWT SystemTray + SNI 探测，Niri 下如实禁用/提示）
-- [ ] 主题（深色/浅色跟随 GNOME/portal 设置）
-- [ ] 生命周期（关闭到托盘/后台下载/退出清理）
+- [x] 外部打开/目录（Linux 分支：`xdg-open` 打开目录、`Desktop.open` 打开文件；"在文件中显示"降级为打开所在目录）
+- [~] 文件/目录选择器：Linux 用 Swing `JFileChooser` / AWT `FileDialog`（功能可用、非原生）；XDG Portal 原生选择器列为后续增强
+- [x] 剪贴板：AWT 系统剪贴板（X11/XWayland 可用），复制链接/粘贴链路沿用上游实现
+- [x] Freedesktop 通知（`notify-send`，开始/结束各一次；缺失或无会话总线时降级，ADR-021）
+- [x] 托盘：Linux 默认不提供（Niri+Noctalia 只有 SNI，AWT 是 XEmbed）；"最小化到托盘"选项不展示、关闭行为回退（ADR-020）
+- [~] 主题：应用内深浅色/主题跟随设置正常；系统级深浅色同步（Portal `color-scheme`）未实现，列后续增强
+- [~] 生命周期：阻止休眠（`systemd-inhibit`）、正常退出清理（WAL/JCEF）已验证；关闭到托盘路径在 Linux 关闭（ADR-020）
 
 ## Phase 6 Niri 专项适配
-- [ ] app-id/WM_CLASS 设置
-- [ ] 窗口规则文档与安装脚本
-- [ ] 输入/显示验证（无头+文档化用户侧步骤）
-- [ ] 原生 Wayland 可行性调查（Skiko/Compose 1.7.3）
+- [x] app-id/WM_CLASS 实测（`com-yunx-app-MainKt`；`.desktop` 的 `StartupWMClass` 已对齐）
+- [x] 窗口规则文档（`packaging/niri/`）与用户侧验证步骤
+- [~] 输入/显示：Xvfb 下窗口/中文渲染已验证；HiDPI、输入法、焦点行为需真实 Niri 会话验证（未执行）
+- [x] 原生 Wayland 可行性调查（Compose/Skiko 1.7.3 无 Wayland AWT 后端，只能经 XWayland；见 research §7）
 
 ## Phase 7 本地 IPC、yunxctl 与 Noctalia 集成
-- [ ] 本地控制接口（Unix socket / JSON-RPC）
-- [ ] yunxctl CLI
-- [ ] Noctalia 插件（Quickshell QML）
+- [x] 本地控制接口（`$XDG_RUNTIME_DIR/yunx-desktop-control.sock`，行协议：status/show/quit）
+- [x] `yunxctl` CLI（python3：status/show/quit/watch；实测通过）
+- [~] Noctalia 插件（v5 Luau 草案，`packaging/noctalia-plugin/`）：未在真实 Noctalia 验证，附 lint/注册/卸载步骤
 
 ## Phase 8 Linux 安装包与发布工程
-- [ ] jpackage app-image / tar.gz
-- [ ] Desktop Entry + 图标 + AppStream metainfo
-- [ ] RPM（rpmbuild spec）
-- [ ] 自动更新（Linux 策略）
-- [ ] CI（GitHub Actions Linux job）
+- [x] jpackage app-image + tar.gz（230MB，含 JCEF 原生库）
+- [x] Desktop Entry + 图标（hicolor 256/48）+ AppStream metainfo（`desktop-file-validate` 通过）
+- [x] RPM（手写 rpmbuild spec，`build/dist/*.rpm` 220MB，227 条文件清单）
+- [x] 自动更新：Linux 禁用应用内自更新，改走 `dnf upgrade`（ADR-022）
+- [x] CI：`.github/workflows/linux-ci.yml`（Ubuntu + JDK17 编译/单测）
+- [-] 安装/卸载实测：需 root 且会改动系统，按任务约束未执行（RPM 仅静态校验）
 
 ## Phase 9 测试、性能、安全与最终报告
 - [ ] 测试矩阵执行记录（TEST_REPORT.md）

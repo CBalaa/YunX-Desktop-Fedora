@@ -573,8 +573,14 @@ fun DownloadEngineScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "影响解析页的在线预览与哔哩哔哩等分轨视频的合轨。FFplay 由 FFmpeg 精简版提供，" +
-                            "不随安装包发布，需要在这里下载；本机已装 FFmpeg（PATH / 常见目录）时会自动命中。",
+                        text = if (com.yunx.app.platform.Platform.isWindows) {
+                            "影响解析页的在线预览与哔哩哔哩等分轨视频的合轨。FFplay 由 FFmpeg 精简版提供，" +
+                                "不随安装包发布，需要在这里下载；本机已装 FFmpeg（PATH / 常见目录）时会自动命中。"
+                        } else {
+                            "影响解析页的在线预览与哔哩哔哩等分轨视频的合轨。Linux 下使用发行版提供的 ffmpeg/ffplay：" +
+                                "若未安装，请执行 dnf install ffmpeg-free（或 rpmfusion 的 ffmpeg）。" +
+                                "本应用不下载 Windows 构建；缺失时合轨自动回退内置纯 Java 实现。"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -583,7 +589,12 @@ fun DownloadEngineScreen(
                     listOf(
                         SettingsRepository.PREVIEW_AUTO to "自动（推荐）：有 FFplay 就用，否则回退内置",
                         SettingsRepository.PREVIEW_FFPLAY to "FFplay：边下边播、拖动无需整段重下",
-                        SettingsRepository.PREVIEW_JAVA_FX to "内置 JavaFX：先缓存再播，兼容性最好但较慢"
+                        SettingsRepository.PREVIEW_JAVA_FX to
+                            if (com.yunx.app.platform.Platform.isWindows) {
+                                "内置 JavaFX：先缓存再播，兼容性最好但较慢"
+                            } else {
+                                "内置 JavaFX：需系统 FFmpeg 4.x 兼容库；不可用时自动回退 FFplay"
+                            }
                     ).forEach { (value, label) ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),

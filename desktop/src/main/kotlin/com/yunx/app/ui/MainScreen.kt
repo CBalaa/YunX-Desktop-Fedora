@@ -359,11 +359,16 @@ fun MainScreen(
     var showCloseDialog by remember { mutableStateOf(false) }
     var closeDialogHasDownloads by remember { mutableStateOf(false) }
 
-    // 隐藏主窗口到系统托盘
+    // 隐藏主窗口到系统托盘（Linux 默认无 XEmbed 托盘宿主 → 不隐藏，避免应用"消失"后无法恢复）
+    val trayAvailable = remember { TrayManager.isSupportedOnThisPlatform() }
     val minimizeToTray: () -> Unit = {
-        // 委托给 Main.kt 的实现（含关闭请求抑制，避免 hide 触发 onCloseRequest 重跑）
-        onMinimizeToTray()
-        TrayManager.showNotification("云析", "已最小化到系统托盘，下载仍在后台继续")
+        if (!trayAvailable) {
+            SnackbarController.show("当前桌面没有可用的系统托盘，无法最小化到托盘；请使用「退出」或保持窗口")
+        } else {
+            // 委托给 Main.kt 的实现（含关闭请求抑制，避免 hide 触发 onCloseRequest 重跑）
+            onMinimizeToTray()
+            TrayManager.showNotification("云析", "已最小化到系统托盘，下载仍在后台继续")
+        }
     }
 
     // 监听关闭请求信号
@@ -375,7 +380,15 @@ fun MainScreen(
         }
         when (behavior) {
             SettingsRepository.CLOSE_BEHAVIOR_TRAY -> {
-                minimizeToTray()
+                if (trayAvailable) {
+                    minimizeToTray()
+                } else if (hasActiveDownloads) {
+                    // 无托盘宿主：等同于"退出前确认"（不能让窗口被隐藏后无处恢复）
+                    closeDialogHasDownloads = true
+                    showCloseDialog = true
+                } else {
+                    onExitApplication()
+                }
             }
             SettingsRepository.CLOSE_BEHAVIOR_EXIT -> {
                 if (hasActiveDownloads) {
@@ -866,6 +879,8 @@ fun MainScreen(
      * 只跳过这一个版本，将来发布更新的版本仍会提示。
      */
     LaunchedEffect(Unit) {
+        // Linux 首版通过 RPM/dnf 更新，不做应用内自更新（也不弹 GitHub Windows 安装包的更新提示）
+        if (!UpdateChecker.isSelfUpdateSupported()) return@LaunchedEffect
         val release = runCatching {
             UpdateChecker.fetchLatestRelease(settings.acceptPrereleaseUpdate)
         }.getOrNull() ?: return@LaunchedEffect
@@ -1411,6 +1426,7 @@ fun MainScreen(
         CloseConfirmDialog(
             visible = showCloseDialog,
             hasActiveDownloads = closeDialogHasDownloads,
+            trayAvailable = trayAvailable,
             onDismiss = { choice, remember ->
                 showCloseDialog = false
                 if (remember && choice != CloseChoice.CANCEL) {
