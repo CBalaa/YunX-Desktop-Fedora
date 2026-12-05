@@ -14,21 +14,41 @@ import java.nio.channels.SocketChannel
 import java.nio.file.Files
 
 /**
- * 本地控制接口（plan §7.1）：在 `$XDG_RUNTIME_DIR/yunx-desktop-control.sock` 监听，
- * 供 `yunxctl`（/usr/bin/yunxctl，Phase 8 随 RPM 安装）与 Noctalia 插件使用。
+ * 本地控制接口（plan §7.1）：`$XDG_RUNTIME_DIR/yunx-desktop-control.sock`，
+ * 供 `yunxctl` 与 Noctalia 插件使用。协议：每行一条请求，响应一行（JSON 或 ok/error）。
  *
- * 协议：每次请求一行纯文本，响应一行（JSON 或 ok/error）。命令：
- * - `status` → JSON：pid/version/platform/window?（不含任何账号、Cookie、路径等敏感信息）
- * - `show`   → 把主窗口还原到前台（复用单实例的 WindowActivation）
- * - `quit`   → 正常退出应用（走 JVM shutdown hook：WAL 落盘 + JCEF 释放）
+ * 命令：
+ * - `status`                       → JSON 摘要（pid/version/platform/任务计数/总速度）
+ * - `tasks`                        → JSON 数组（id/name/status/percent/size/done/speed）
+ * - `show`                         → 主窗口还原到前台
+ * - `quit`                         → 正常退出（走 JVM shutdown hook）
+ * - `add <url> [saveDir]`          → 入队下载（仅 http/https）；返回 `{"id":..,"name":..}`
+ * - `pause <id>` / `resume <id>`   → 暂停 / 继续单个任务
+ * - `pause-all` / `resume-all`     → 暂停 / 继续全部可操作任务
+ * - `open-download-dir`            → 打开下载目录
  *
- * 安全：只监听 Unix socket（文件权限由 XDG_RUNTIME_DIR 0700 保护），不开放 TCP；
- * 请求长度上限 256 字节；不记录请求内容到日志（避免把用户命令写进日志）。
+ * 安全：只监听 Unix socket（依赖 XDG_RUNTIME_DIR 0700）；不监听 TCP；请求上限 1024 字节；
+ * 不输出账号/Token/Cookie；`add` 只接受 http/https，拒绝 file:// 等本地协议。
  */
 object ControlServer {
 
     private const val TAG = "YunX-Control"
-    private const val MAX_REQUEST_BYTES = 256
+    private const val MAX_REQUEST_BYTES = 1024
+
+    /** 由 UI 层注册的实际业务控制器（下载队列、窗口、退出等）；未注册时只提供基础状态 */
+    interface Controller {
+        fun statusJson(): String
+        fun tasksJson(): String
+        fun addLink(url: String, saveDir: String): String
+        fun pause(id: Long): Boolean
+        fun resume(id: Long): Boolean
+        fun pauseAll(): Int
+        fun resumeAll(): Int
+        fun openDownloadDir(): Boolean
+    }
+
+    @Volatile
+    private var controller: Controller? = null
 
     @Volatile
     private var server: ServerSocketChannel? = null
@@ -37,6 +57,10 @@ object ControlServer {
     private var closed = false
 
     private var thread: Thread? = null
+
+    fun attach(c: Controller) { controller = c }
+
+    fun detach(c: Controller) { if (controller === c) controller = null }
 
     fun socketFile(): File = File(XdgDirs.runtimeDir, "yunx-desktop-control.sock")
 
@@ -50,7 +74,7 @@ object ControlServer {
                 val channel = ServerSocketChannel.open(StandardProtocolFamily.UNIX)
                 channel.bind(UnixDomainSocketAddress.of(path))
                 server = channel
-                Log.i(TAG, "控制接口已监听：${path}")
+                Log.i(TAG, "控制接口已监听：$path")
                 while (true) {
                     val client = channel.accept()
                     client.use { ch -> handle(ch) }
@@ -77,34 +101,69 @@ object ControlServer {
             val buf = ByteBuffer.allocate(MAX_REQUEST_BYTES)
             channel.read(buf)
             buf.flip()
-            val request = Charsets.UTF_8.decode(buf).toString().trim()
-            val command = request.substringBefore(" ")
-            when (command) {
-                "status" -> statusJson()
-                "show" -> {
-                    WindowActivation.request()
-                    "ok"
-                }
-                "quit" -> {
-                    // 先让响应回写给调用方，再走正常退出流程（shutdown hook 会落盘并释放 JCEF）
-                    Thread({
-                        runCatching { Thread.sleep(150) }
-                        Log.i(TAG, "收到 quit 命令，正常退出")
-                        Runtime.getRuntime().exit(0)
-                    }, "yunx-control-quit").apply { isDaemon = true }.start()
-                    "ok"
-                }
-                "" -> "error: empty request"
-                else -> "error: unknown command"
-            }
+            dispatch(Charsets.UTF_8.decode(buf).toString())
         }.getOrElse { Log.w(TAG, "处理控制请求失败：${it.message}"); "error: internal" }
         runCatching {
             channel.write(ByteBuffer.wrap((response + "\n").toByteArray(Charsets.UTF_8)))
         }
     }
 
-    /** 状态 JSON（不含账号/路径/下载文件名等敏感信息） */
-    fun statusJson(): String = buildString {
+    private fun dispatch(request: String): String {
+        val text = request.trim()
+        if (text.isEmpty()) return "error: empty request"
+        val command = text.substringBefore(" ").lowercase()
+        val args = text.substringAfter(" ", "").trim()
+        return when (command) {
+            "status" -> controller?.statusJson() ?: baseStatusJson()
+            "tasks" -> controller?.tasksJson() ?: "[]"
+            "show" -> { WindowActivation.request(); "ok" }
+            "open-download-dir" -> {
+                val c = controller ?: return "error: controller not ready"
+                if (c.openDownloadDir()) "ok" else "error: cannot open download directory"
+            }
+            "add" -> {
+                val parts = args.split(" ", limit = 2)
+                val url = parts.getOrNull(0)?.trim().orEmpty()
+                val saveDir = parts.getOrNull(1)?.trim().orEmpty()
+                if (url.isEmpty()) return "error: missing url"
+                if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                    return "error: only http/https urls are accepted"
+                }
+                val c = controller ?: return "error: controller not ready"
+                c.addLink(url, saveDir)
+            }
+            "pause", "resume" -> {
+                val id = args.toLongOrNull()
+                val c = controller ?: return "error: controller not ready"
+                if (id == null) return "error: missing task id"
+                if (command == "pause") {
+                    if (c.pause(id)) "ok" else "error: task not found or cannot pause"
+                } else {
+                    if (c.resume(id)) "ok" else "error: task not found or cannot resume"
+                }
+            }
+            "pause-all" -> {
+                val c = controller ?: return "error: controller not ready"
+                "ok: paused " + c.pauseAll()
+            }
+            "resume-all" -> {
+                val c = controller ?: return "error: controller not ready"
+                "ok: resumed " + c.resumeAll()
+            }
+            "quit" -> {
+                Thread({
+                    runCatching { Thread.sleep(150) }
+                    Log.i(TAG, "收到 quit 命令，正常退出")
+                    Runtime.getRuntime().exit(0)
+                }, "yunx-control-quit").apply { isDaemon = true }.start()
+                "ok"
+            }
+            else -> "error: unknown command"
+        }
+    }
+
+    /** 基础状态（UI 控制器尚未注册时使用；不含账号/路径/下载文件名） */
+    fun baseStatusJson(): String = buildString {
         append("{\"running\":true")
         append(",\"pid\":").append(ProcessHandle.current().pid())
         append(",\"version\":\"").append(APP_VERSION).append("\"")

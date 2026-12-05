@@ -31,7 +31,7 @@
 | 22 | 输入法 | Windows IMM | XWayland IM（ibus/fcitx） | 待验证 | 真实 Niri/Noctalia 会话输入测试 |
 | 23 | HiDPI/缩放 | 每显示器 DPI | XWayland 缩放 + Skiko 参数 | 待验证 | 不同缩放比截图 |
 | 24 | 自动更新 | 下载 exe/自更新 | 首版禁用（RPM 由 dnf 更新），显式提示 | 降级/待定 | 设置页行为检查 |
-| 25 | 控制接口/CLI | 无 | `$XDG_RUNTIME_DIR` Unix socket + `yunxctl`（status/show/quit/watch） | 已验证（T-018：三条命令实测通过） | CLI 命令验证 |
+| 25 | 控制接口/CLI | 无 | `$XDG_RUNTIME_DIR` Unix socket + `yunxctl`（status/tasks/add/pause/resume/pause-all/resume-all/show/open-download-dir/quit/watch；JSON） | 已验证（T-018/T-025：真实下载暂停/恢复/完成 + 任务列表实测通过） | CLI 命令验证 |
 | 26 | Noctalia 插件 | 无 | v5 Luau 插件草案（`packaging/noctalia-plugin/`） | 草案未验证（真实 Noctalia 需 lint/启用复测） | 插件加载验证 |
 
 ## 降级原则

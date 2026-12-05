@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""yunxctl：YunX-Linux 本地控制命令行（plan §7.2）。
+"""yunxctl：YunX-Linux 本地控制命令行（plan §7.1/§7.2）。
 
-通过 Unix domain socket（$XDG_RUNTIME_DIR/yunx-desktop-control.sock）与运行中的应用通信，
-只暴露 status / show / quit / watch 四个只读或安全命令，不涉及账号与 Cookie。
+通过 Unix domain socket（$XDG_RUNTIME_DIR/yunx-desktop-control.sock）与运行中的应用通信。
+命令：
+  yunxctl status                     # JSON 摘要（pid/version/任务计数/速度）
+  yunxctl tasks                      # JSON 任务列表（id/name/status/percent/...）
+  yunxctl add <url> [--save-dir D]   # 入队下载（仅 http/https），返回 {"id":..,"name":..}
+  yunxctl pause <id>                 # 暂停任务
+  yunxctl resume <id>                # 继续任务
+  yunxctl pause-all | resume-all     # 全部暂停/继续
+  yunxctl show                       # 主窗口还原到前台
+  yunxctl open-download-dir          # 打开下载目录
+  yunxctl quit                       # 正常退出应用
+  yunxctl watch [--format tsv]       # 每秒打印一次 status
 
-用法：
-  yunxctl status                 # 打印 JSON 状态
-  yunxctl show                   # 把主窗口还原到前台
-  yunxctl quit                   # 正常退出应用
-  yunxctl watch [--format tsv]   # 每秒打印一次状态（供 Noctalia 插件/脚本消费）
-
-退出码：0 成功；2 应用未运行或控制接口不可用；3 协议/其他错误。
+退出码：0 成功；2 应用未运行；3 命令/协议错误。不输出账号、Cookie、Token。
 """
 import json
 import os
@@ -36,7 +40,7 @@ def call(command):
     if not os.path.exists(path):
         raise FileNotFoundError(path)
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
-        sock.settimeout(5.0)
+        sock.settimeout(10.0)
         sock.connect(path)
         sock.sendall((command + "\n").encode("utf-8"))
         data = b""
@@ -53,6 +57,19 @@ def fail(message, code=3):
     return code
 
 
+def run_action(command):
+    try:
+        response = call(command)
+    except FileNotFoundError:
+        return fail("云析未运行或控制接口不可用（" + socket_path() + "）", 2)
+    except OSError as exc:
+        return fail("与控制接口通信失败：" + str(exc), 2)
+    if response.startswith("error"):
+        return fail("命令失败：" + response)
+    print(response)
+    return 0
+
+
 def watch(fmt):
     while True:
         try:
@@ -62,7 +79,7 @@ def watch(fmt):
         if fmt == "tsv":
             obj = json.loads(raw)
             row = [str(obj.get("pid", "")), str(obj.get("version", "")),
-                   str(obj.get("platform", "")), str(obj.get("running", False))]
+                   str(obj.get("platform", ""))]
             print("\t".join(row), flush=True)
         else:
             print(raw, flush=True)
@@ -73,26 +90,47 @@ def main(argv):
     if len(argv) < 2:
         print(__doc__.strip())
         return 0
-    command = argv[1]
+    command = argv[1].lower()
     if command in ("-h", "--help", "help"):
         print(__doc__.strip())
         return 0
+
     if command == "watch":
         fmt = "json"
         if "--format" in argv:
             fmt = argv[argv.index("--format") + 1]
+        args = ["watch"] + [fmt, "--format"]
         try:
             return watch(fmt) or 0
         except KeyboardInterrupt:
             return 0
-    if command in ("status", "show", "quit"):
-        try:
-            print(call(command))
-            return 0
-        except FileNotFoundError:
-            return fail("云析未运行或控制接口不可用（" + socket_path() + "）", 2)
-        except OSError as exc:
-            return fail("与控制接口通信失败：" + str(exc), 2)
+
+    if command == "add":
+        if len(argv) < 3:
+            return fail("用法：yunxctl add <url> [--save-dir DIR]")
+        url = argv[2]
+        save_dir = ""
+        if "--save-dir" in argv:
+            save_dir = argv[argv.index("--save-dir") + 1]
+        return run_action("add " + url + (" " + save_dir if save_dir else ""))
+
+    if command in ("pause", "resume"):
+        if len(argv) < 3:
+            return fail("用法：yunxctl " + command + " <task-id>")
+        return run_action(command + " " + argv[2])
+
+    simple = {
+        "status": "status",
+        "tasks": "tasks",
+        "show": "show",
+        "quit": "quit",
+        "pause-all": "pause-all",
+        "resume-all": "resume-all",
+        "open-download-dir": "open-download-dir",
+    }
+    if command in simple:
+        return run_action(simple[command])
+
     return fail("未知命令：" + command, 3)
 
 

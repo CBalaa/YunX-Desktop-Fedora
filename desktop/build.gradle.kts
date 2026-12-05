@@ -206,6 +206,7 @@ tasks.register<JavaExec>("testInProcess") {
         "com.yunx.app.platform.MachineIdentityTest",
         "com.yunx.app.platform.XdgDirsTest",
         "com.yunx.app.platform.SecretServiceTest",
+        "com.yunx.app.control.ControlServerTest",
         "com.yunx.app.data.preview.FfplayManagerLinuxTest",
         "com.yunx.app.data.gopeed.GopeedPlatformTest",
         "com.yunx.app.ui.login.XunleiVerificationPolicyTest",

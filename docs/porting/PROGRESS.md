@@ -77,8 +77,8 @@
 - [x] 原生 Wayland 可行性调查（Compose/Skiko 1.7.3 无 Wayland AWT 后端，只能经 XWayland；见 research §7）
 
 ## Phase 7 本地 IPC、yunxctl 与 Noctalia 集成
-- [x] 本地控制接口（`$XDG_RUNTIME_DIR/yunx-desktop-control.sock`，行协议：status/show/quit）
-- [x] `yunxctl` CLI（python3：status/show/quit/watch；实测通过）
+- [x] 本地控制接口（`$XDG_RUNTIME_DIR/yunx-desktop-control.sock`，行协议：status/tasks/add/pause/resume/pause-all/resume-all/show/open-download-dir/quit；JSON 输出，无账号/Cookie/Token）
+- [x] `yunxctl` CLI（python3：上述全部命令 + watch；T-018/T-025 实测通过）
 - [~] Noctalia 插件（v5 Luau 草案，`packaging/noctalia-plugin/`）：未在真实 Noctalia 验证，附 lint/注册/卸载步骤
 
 ## Phase 8 Linux 安装包与发布工程

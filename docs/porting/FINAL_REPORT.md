@@ -30,11 +30,11 @@
 | Phase 0 环境/基线/审计 | 完成 | `GOAL.md`、`research/`、`AUDIT.md`（748 行、75 项逐条审计） |
 | Phase 1 Linux 构建/启动 | 完成 | 容器内编译通过（1m23s）；89 单测通过；Xvfb 主窗口显示 + 截图；`TEST_REPORT` T-005~T-009 |
 | Phase 2 平台层/XDG/SQLite/凭证/单实例 | 完成（2.1 能力接口随 Phase 5 逐项落地） | XDG 目录落位（T-010）；双实例唤醒通过（T-011）；Secret Service 档位与降级（ADR-018）；89 单测（T-012） |
-| Phase 3 解析/下载/媒体/Gopeed | 完成（真实站点/账号链路需用户侧验证） | 系统 ffmpeg/ffplay/ffprobe 探测（T-013）；Gopeed linux 资产（T-014）；96 单测（T-015） |
+| Phase 3 解析/下载/媒体/Gopeed | 完成（HTTP 直链下载/暂停/恢复/断点续传已真实测试；网盘账号链路需用户侧验证） | 系统 ffmpeg/ffplay/ffprobe 探测（T-013）；Gopeed linux 资产（T-014）；真实 96MB 下载校验 SHA256 + 暂停/恢复（T-025）；96 单测（T-015） |
 | Phase 4 JCEF/媒体 | 完成（登录 UI 全链路需真实会话） | JCEF 冒烟：pan.quark.cn 200、Cookie 读写（T-016/T-022）；JavaFX 媒体探测与回退 |
 | Phase 5 桌面集成 | 完成（按宿主能力降级） | 通知/休眠/外部打开/托盘策略（ADR-020/021）；96 单测（T-020） |
 | Phase 6 Niri | 部分完成（嵌套 Niri 会话已验证启动/app-id/通知/退出；完整 niri-session/HiDPI/输入法待验证） | WM_CLASS=`com-yunx-app-MainKt`（T-019）；嵌套 niri+Noctalia 会话（T-024）；`packaging/niri/` |
-| Phase 7 控制接口 | 完成（插件草案未验证） | `yunxctl status/show/quit` 实测（T-018）；`packaging/noctalia-plugin/` 草案 + 验证步骤 |
+| Phase 7 控制接口 | 完成（插件草案未验证） | `yunxctl` 全部命令 + 真实下载入队/暂停/恢复/完成（T-025）；状态/窗口命令（T-018）；`packaging/noctalia-plugin/` 草案 + 验证步骤 |
 | Phase 8 打包 | 完成（安装/卸载已在一次性容器内验证） | tar.gz 230MB + RPM 220MB（T-017）；`.desktop` 校验通过；容器内 dnf 安装 → uid1001 启动 → yunxctl → 卸载无残留（T-023）；CI workflow |
 | Phase 9 测试/性能/安全/报告 | 完成 | 96 单测、性能基线（T-021）、日志脱敏与凭证安全加固、本报告 |
 
@@ -60,8 +60,8 @@
 
 | 工件 | 大小 | SHA256 |
 | --- | --- | --- |
-| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,463,590 B（约 230 MB） | `48670c20a0491e7f5bb6d15aa16736db6dd554e4837332854d1b8ac3f018e99d` |
-| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,936,513 B（约 220 MB） | `50409ca850890732024ad6d3ea42edd5ccca515b6feb9e5e3f00d17fd12fe760` |
+| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,476,648 B（约 230 MB） | `686691e0769a3cc84e872a996ff349df4bdc692500cfdc1a05d3a00532388f97` |
+| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,949,147 B（约 220 MB） | `36af1e6c703034eed2c9f9ddcef8c58cc34ea7dd4b235ec98072611363aede49` |
 
 说明：工件由 `scripts/package-linux.sh` 在 Fedora 45 容器内构建；`build/dist/` 为本地构建产物（不入库）。
 
@@ -90,6 +90,7 @@ tar xzf yunx-desktop-1.3.4.tar.gz                       # 便携
 6. **Noctalia 插件草案未验证**：需真实 Noctalia 执行 `noctalia plugins lint` 并启用；失败不影响主功能。
 7. **原生 Wayland**：Compose/Skiko 1.7.3 无 Wayland AWT 后端，只能经 XWayland（见 research §7）；后续需等 Compose/Skiko 演进。
 8. **应用内自更新在 Linux 禁用**（ADR-022），更新走 dnf；浏览器 Cookie 导入（Phase 4.2 子项）未迁移。
+9. **真实网盘账号解析链路未验证**：下载核心已用 HTTP 直链真实验证（含暂停/恢复/断点续传/哈希校验，T-025），但各网盘解析需要真实账号 Cookie，需用户环境复测。
 
 ## 9. Git 变更摘要
 
@@ -105,5 +106,5 @@ tar xzf yunx-desktop-1.3.4.tar.gz                       # 便携
 ## 10. 结论
 
 - Linux x86_64（Fedora 45 目标）移植达到 plan 的 M0–M3 与 M4 的可交付形态：可构建、可启动、核心下载/JCEF 链路在容器内实测可用、可打出 tar.gz 与 RPM、提供 `yunxctl` 控制接口，且 Windows 构建路径未被破坏（依赖/任务按平台条件选择）。
-- 剩余工作集中在"完整 niri-session 桌面会话验证"（Portal 原生选择器、输入法、HiDPI、真实 GPU）、可选增强（系统深浅色同步、Noctalia 插件实测、包体裁剪）与 Phase 4.2 的浏览器 Cookie 导入迁移。
+- 剩余工作集中在"完整 niri-session 桌面会话验证"（Portal 原生选择器、输入法、HiDPI、真实 GPU）、**真实网盘账号解析链路**、可选增强（系统深浅色同步、Noctalia 插件实测、包体裁剪）与 Phase 4.2 的浏览器 Cookie 导入迁移。
 - 所有结论均有 `docs/porting/TEST_REPORT.md` 的 T-xxx 证据与 `build/logs/` 原始日志；失败记录（F-001~F-004）保留修复结论，可复跑。

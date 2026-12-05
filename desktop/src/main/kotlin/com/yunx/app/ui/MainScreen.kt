@@ -353,6 +353,100 @@ fun MainScreen(
         )
     }
 
+    // 本地控制接口（plan §7.1/7.2）：把下载队列/窗口动作注册给 ControlServer（yunxctl / Noctalia 插件使用）。
+    // 未注册时 ControlServer 只返回基础状态；这里注册后 tasks/pause/resume/add/open-download-dir 才可用。
+    androidx.compose.runtime.DisposableEffect(downloadManager) {
+        // DownloadManager.tasks 是 Flow（非 StateFlow），控制接口需要同步快照 → 直接读 DAO
+        fun taskSnapshot(): List<com.yunx.app.data.db.DownloadTaskEntity> =
+            kotlinx.coroutines.runBlocking { db.downloadTaskDao().listAll() }
+
+        val controller = object : com.yunx.app.control.ControlServer.Controller {
+            override fun statusJson(): String {
+                val list = taskSnapshot()
+                val speed = downloadManager.stats.value.values.sumOf { it.speed }
+                return org.json.JSONObject()
+                    .put("running", true)
+                    .put("pid", ProcessHandle.current().pid())
+                    .put("version", com.yunx.app.APP_VERSION)
+                    .put("platform", com.yunx.app.platform.Platform.current.id)
+                    .put("total", list.size)
+                    .put("active", list.count { it.status == com.yunx.app.data.db.DownloadTaskEntity.STATUS_DOWNLOADING })
+                    .put("paused", list.count { it.status == com.yunx.app.data.db.DownloadTaskEntity.STATUS_PAUSED })
+                    .put("queued", list.count { it.status == com.yunx.app.data.db.DownloadTaskEntity.STATUS_PENDING })
+                    .put("completed", list.count { it.status == com.yunx.app.data.db.DownloadTaskEntity.STATUS_COMPLETED })
+                    .put("failed", list.count { it.status == com.yunx.app.data.db.DownloadTaskEntity.STATUS_FAILED })
+                    .put("speed", speed)
+                    .toString()
+            }
+
+            override fun tasksJson(): String {
+                val arr = org.json.JSONArray()
+                val stats = downloadManager.stats.value
+                taskSnapshot().forEach { task ->
+                    val percent = if (task.totalSize > 0) {
+                        (task.downloadedSize * 100.0 / task.totalSize).coerceIn(0.0, 100.0)
+                    } else 0.0
+                    arr.put(
+                        org.json.JSONObject()
+                            .put("id", task.id)
+                            .put("name", task.fileName)
+                            .put("status", com.yunx.app.data.db.DownloadTaskEntity.statusText(task.status))
+                            .put("percent", String.format(java.util.Locale.US, "%.2f", percent).toDouble())
+                            .put("size", task.totalSize)
+                            .put("done", task.downloadedSize)
+                            .put("speed", stats[task.id]?.speed ?: 0L)
+                            .put("error", task.errorMsg)
+                    )
+                }
+                return arr.toString()
+            }
+
+            override fun addLink(url: String, saveDir: String): String {
+                return try {
+                    if (saveDir.isNotBlank()) java.io.File(saveDir).mkdirs()
+                    val id = kotlinx.coroutines.runBlocking {
+                        downloadManager.enqueue(url = url, fileName = "", saveDir = saveDir)
+                    }
+                    val task = taskSnapshot().firstOrNull { it.id == id }
+                    org.json.JSONObject()
+                        .put("id", id)
+                        .put("name", task?.fileName ?: "")
+                        .toString()
+                } catch (t: Throwable) {
+                    "error: " + (t.message ?: t.javaClass.simpleName)
+                }
+            }
+
+            override fun pause(id: Long): Boolean = runCatching { downloadManager.pause(id) }.isSuccess
+
+            override fun resume(id: Long): Boolean = runCatching { downloadManager.start(id) }.isSuccess
+
+            override fun pauseAll(): Int {
+                val list = taskSnapshot().filter {
+                    it.status == com.yunx.app.data.db.DownloadTaskEntity.STATUS_DOWNLOADING ||
+                        it.status == com.yunx.app.data.db.DownloadTaskEntity.STATUS_PENDING
+                }
+                list.forEach { runCatching { downloadManager.pause(it.id) } }
+                return list.size
+            }
+
+            override fun resumeAll(): Int {
+                val list = taskSnapshot().filter {
+                    it.status == com.yunx.app.data.db.DownloadTaskEntity.STATUS_PAUSED
+                }
+                list.forEach { runCatching { downloadManager.start(it.id) } }
+                return list.size
+            }
+
+            override fun openDownloadDir(): Boolean {
+                val dir = settings.downloadDirUri?.takeIf { it.isNotBlank() }
+                    ?: com.yunx.app.util.DesktopActions.defaultDownloadDir.absolutePath
+                return com.yunx.app.util.DesktopActions.openDirectory(dir)
+            }
+        }
+        com.yunx.app.control.ControlServer.attach(controller)
+        onDispose { com.yunx.app.control.ControlServer.detach(controller) }
+    }
     // ===== 关闭行为处理 =====
     val tasks by downloadManager.tasks.collectAsState(initial = emptyList())
     // 关闭确认弹窗状态

@@ -48,10 +48,15 @@ yunxctl status         # 查看是否在运行（JSON）
 ## 4. 控制命令行 yunxctl
 
 ```bash
-yunxctl status                 # JSON：running/pid/version/platform
-yunxctl show                   # 把主窗口还原到前台
-yunxctl quit                   # 正常退出（等价窗口关闭的退出流程）
-yunxctl watch --format tsv     # 每秒一行：pid<TAB>version<TAB>platform<TAB>running
+yunxctl status                      # JSON 摘要（任务计数/总速度等）
+yunxctl tasks                       # JSON 任务列表（id/name/status/percent/size/done/speed）
+yunxctl add <url> --save-dir <dir>  # 入队下载（仅 http/https），返回 {"id":..,"name":..}
+yunxctl pause <id> / resume <id>    # 暂停 / 继续指定任务
+yunxctl pause-all / resume-all      # 全部暂停 / 继续
+yunxctl show                        # 把主窗口还原到前台
+yunxctl open-download-dir           # 打开下载目录
+yunxctl quit                        # 正常退出
+yunxctl watch --format tsv          # 每秒一行：pid<TAB>version<TAB>platform
 ```
 
 - 只通过 `$XDG_RUNTIME_DIR/yunx-desktop-control.sock` 通信，不监听 TCP，不输出账号/Cookie。
@@ -95,6 +100,6 @@ rm -rf ~/.local/share/yunx-desktop ~/.cache/yunx-desktop ~/.config/yunx-desktop 
 3. [x] 系统通知能弹出（T-024 截图中有「YunX 测试通知」弹窗）；
 4. [ ] 下载开始时 `systemd-inhibit --list` 能看到抑制项，结束后消失；
 5. [ ] 内嵌浏览器能打开登录页并完成一次真实登录（Cookie 持久化跨重启）；
-6. [ ] 真实网盘链接解析 + 下载 + 暂停/恢复 + 断点续传通过；
+6. [~] 下载核心（HTTP 直链）已在容器内真实验证（96MB、SHA256 一致、暂停/恢复/断点续传，T-025）；**真实网盘账号解析链路**仍需你用账号复测；
 7. [ ] 文件/目录选择器与"打开下载目录"可用；
 8. [ ] 可选：安装 `compat-ffmpeg4` 后 JavaFX 预览可用；Noctalia 插件按 README 注册并可显示状态。
