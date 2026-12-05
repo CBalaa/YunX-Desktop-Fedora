@@ -196,7 +196,12 @@ object BrowserCookieImporter {
             offset = 3
         }
         val payload = if (offset > 0) bytes.copyOfRange(offset, bytes.size) else bytes
-        if (Platform.isLinux) return decryptChromiumLinux(payload, hostKey)
+        if (Platform.isLinux) {
+            for (password in linuxSafeStoragePasswords()) {
+                decryptChromiumLinux(payload, hostKey, password)?.let { return it }
+            }
+            return null
+        }
         return runCatching {
             val plain = Crypt32Util.cryptUnprotectData(payload)
             String(plain, Charsets.UTF_8)
@@ -208,9 +213,9 @@ object BrowserCookieImporter {
      * IV 为 16 个空格；明文前 32 字节是 SHA-256(host_key) 校验前缀（新版 Chrome），需要去掉。
      * v20（应用绑定 AES-GCM）已在调用方跳过。
      */
-    private fun decryptChromiumLinux(payload: ByteArray, hostKey: String): String? = runCatching {
+    private fun decryptChromiumLinux(payload: ByteArray, hostKey: String, password: String): String? = runCatching {
         val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1")
-            .generateSecret(PBEKeySpec("peanuts".toCharArray(), "saltysalt".toByteArray(), 1, 128)).encoded
+            .generateSecret(PBEKeySpec(password.toCharArray(), "saltysalt".toByteArray(), 1, 128)).encoded
         val iv = ByteArray(16) { ' '.code.toByte() }
         val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
@@ -223,6 +228,35 @@ object BrowserCookieImporter {
         }
         String(body, Charsets.UTF_8)
     }.getOrNull()
+
+    /**
+     * Linux Chrome/Chromium v10 的候选口令：优先从 Secret Service 读「Chrome Safe Storage」
+     * （Chrome 用 libsecret 属性 application=chrome 存取；secret-tool 属于 libsecret-tools），
+     * 读不到再退回 Chrome 在无 keyring 时使用的固定口令 "peanuts"。
+     * 不记录口令本身；每次调用一次进程级缓存。
+     */
+    @Volatile
+    private var cachedSafeStoragePasswords: List<String>? = null
+
+    private fun linuxSafeStoragePasswords(): List<String> {
+        cachedSafeStoragePasswords?.let { return it }
+        val out = mutableListOf<String>()
+        runCatching {
+            val process = ProcessBuilder("secret-tool", "lookup", "application", "chrome")
+                .redirectErrorStream(false)
+                .start()
+            process.outputStream.close()
+            if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                return@runCatching
+            }
+            val value = process.inputStream.bufferedReader().readText().trim()
+            if (value.isNotEmpty()) out += value
+        }
+        out += "peanuts"
+        cachedSafeStoragePasswords = out
+        return out
+    }
 
     /** Chromium 配置目录里的 Cookie 库：新版在 `<profile>/Network/Cookies`，Linux 老/部分版本在 `<profile>/Cookies` */
     private fun cookiesFileFor(root: File): File {

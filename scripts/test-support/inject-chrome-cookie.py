@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """向真实 Chromium Cookies 库注入一条 v10 加密 Cookie（测试辅助，仅本地）。
 
-用法：inject-chrome-cookie.py <Cookies-db> [host] [name] [value]
-默认：.quark.cn / SID / abc123；密钥按 Chrome Linux 默认 peanuts 规则。
+用法：inject-chrome-cookie.py <Cookies-db> [host] [name] [value] [password]
+默认：.quark.cn / SID / abc123；password 默认 peanuts（无 keyring 的 Chrome 口令），
+传 keyring 口令可用于验证 Secret Service 分支。
 """
 import hashlib
 import os
@@ -15,8 +16,9 @@ DB = sys.argv[1]
 HOST = sys.argv[2] if len(sys.argv) > 2 else ".quark.cn"
 NAME = sys.argv[3] if len(sys.argv) > 3 else "SID"
 VALUE = sys.argv[4] if len(sys.argv) > 4 else "abc123"
+PASSWORD = sys.argv[5] if len(sys.argv) > 5 else "peanuts"
 
-key = hashlib.pbkdf2_hmac("sha1", b"peanuts", b"saltysalt", 1, 16)
+key = hashlib.pbkdf2_hmac("sha1", PASSWORD.encode(), b"saltysalt", 1, 16)
 iv = b" " * 16
 plain = hashlib.sha256(HOST.encode()).digest() + VALUE.encode()
 with tempfile.NamedTemporaryFile(delete=False) as handle:
