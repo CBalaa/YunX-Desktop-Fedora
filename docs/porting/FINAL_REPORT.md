@@ -32,7 +32,7 @@
 | Phase 2 平台层/XDG/SQLite/凭证/单实例 | 完成（2.1 能力接口随 Phase 5 逐项落地） | XDG 目录落位（T-010）；双实例唤醒通过（T-011）；Secret Service 档位与降级（ADR-018）；89 单测（T-012） |
 | Phase 3 解析/下载/媒体/Gopeed | 完成（HTTP 直链下载/暂停/恢复/断点续传已真实测试；网盘账号链路需用户侧验证） | 系统 ffmpeg/ffplay/ffprobe 探测（T-013）；Gopeed linux 资产（T-014）、官方 v2.0.0 内核启动（T-028）、应用内 HTTP 链路（T-030）与 BT `.torrent`+web seed 链路（T-031）；真实 96MB 下载校验 SHA256 + 暂停/恢复（T-025）；99 单测（T-015+） |
 | Phase 4 JCEF/媒体 | 完成（登录 UI 全链路需真实会话） | JCEF 冒烟：pan.quark.cn 200、Cookie 读写（T-016/T-022）；JavaFX 媒体探测与回退 |
-| Phase 5 桌面集成 | 完成（按宿主能力降级） | 通知/休眠/外部打开/托盘策略（ADR-020/021）；96 单测（T-020） |
+| Phase 5 桌面集成 | 完成（按宿主能力降级；Portal 文件选择器客户端 + mock 协议测试，真实后端待实机） | 通知/休眠/外部打开/托盘策略（ADR-020/021）；XDG Portal FileChooser 接入 + 回退（T-036）；96 单测（T-020） |
 | Phase 6 Niri | 部分完成（嵌套 Niri 会话已验证启动/app-id/通知/退出；完整 niri-session/HiDPI/输入法待验证） | WM_CLASS=`com-yunx-app-MainKt`（T-019）；嵌套 niri+Noctalia 会话（T-024）；`packaging/niri/` |
 | Phase 7 控制接口 | 完成（插件草案未验证） | `yunxctl` 全部命令 + 真实下载入队/暂停/恢复/完成（T-025）；状态/窗口命令（T-018）；Noctalia 插件 lint 通过、源注册可用（T-027，运行时启用待修，KI-011）；`packaging/noctalia-plugin/` 已通过 lint/源注册/启用/服务启动/事件推送/面板与状态栏部件渲染验证（T-027/T-035） |
 | Phase 8 打包 | 完成（安装/卸载已在一次性容器内验证） | tar.gz 230MB + RPM 220MB（T-017）；`.desktop` 与 `appstreamcli validate` 均通过（T-029）；容器内 dnf 安装 → uid1001 启动 → yunxctl → 卸载无残留（T-023）；CI workflow |
@@ -60,8 +60,8 @@
 
 | 工件 | 大小 | SHA256 |
 | --- | --- | --- |
-| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,493,122 B（约 230 MB） | `1f08d6f657989cdb011b7be790cb631273d9c6ad3ab9a6a6ebe199bff513950a` |
-| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,968,373 B（约 220 MB） | `887e696ddeafeacd49c0a49d714eff0464266414f9b84b21e5a292fbf8565f65` |
+| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,505,225 B（约 230 MB） | `e9f2ec76126111941eacd79ccd33d4a7291b599b9474a3bf7d5aa44f59f43d45` |
+| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,976,431 B（约 220 MB） | `d1011b5366c1e07b4584857a445e6a3386e0665d4954b6e84fb48cc48d165c07` |
 
 说明：工件由 `scripts/package-linux.sh` 在 Fedora 45 容器内构建；`build/dist/` 为本地构建产物（不入库）。
 

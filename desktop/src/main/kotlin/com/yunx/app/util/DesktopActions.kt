@@ -238,6 +238,14 @@ object DesktopActions {
             }
         }
 
+        if (com.yunx.app.platform.Platform.isLinux) {
+            val portal = PortalFileChooser.choose("选择文件夹", directory = true, currentFolder = defaultDownloadDir)
+            if (portal != null) {
+                if (portal.cancelled || portal.uris.isEmpty()) return null
+                return PortalFileChooser.uriToPath(portal.uris.first())
+            }
+        }
+
         return swingDirectoryChooser()
     }
 
@@ -284,6 +292,18 @@ object DesktopActions {
             }
         }
 
+        if (com.yunx.app.platform.Platform.isLinux) {
+            val portal = PortalFileChooser.choose(
+                title = "选择文件",
+                filters = filters,
+                currentFolder = defaultDownloadDir
+            )
+            if (portal != null) {
+                if (portal.cancelled || portal.uris.isEmpty()) return null
+                return PortalFileChooser.uriToPath(portal.uris.first())
+            }
+        }
+
         return awtPickFile("选择文件")
     }
 
@@ -317,6 +337,19 @@ object DesktopActions {
                 is WindowsFilePicker.Result.Success -> r.path
                 WindowsFilePicker.Result.Cancelled -> null
                 WindowsFilePicker.Result.Unavailable -> awtSaveFile(defaultName, title)
+            }
+        }
+
+        if (com.yunx.app.platform.Platform.isLinux) {
+            val portal = PortalFileChooser.choose(
+                title = title,
+                filters = filters,
+                saveAs = defaultName,
+                currentFolder = defaultDownloadDir
+            )
+            if (portal != null) {
+                if (portal.cancelled || portal.uris.isEmpty()) return null
+                return PortalFileChooser.uriToPath(portal.uris.first())
             }
         }
 

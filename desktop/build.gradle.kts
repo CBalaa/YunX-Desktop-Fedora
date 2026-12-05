@@ -208,6 +208,8 @@ tasks.register<JavaExec>("testInProcess") {
         "com.yunx.app.platform.SecretServiceTest",
         "com.yunx.app.control.ControlServerTest",
         "com.yunx.app.util.BrowserCookieImporterLinuxTest",
+        "com.yunx.app.util.PortalFileChooserMockTest",
+        "com.yunx.app.util.PortalFileChooserUriTest",
         "com.yunx.app.util.RealBrowserCookieImportTest",
         "com.yunx.app.util.RealBrowserKeyringCookieImportTest",
         "com.yunx.app.data.preview.FfplayManagerLinuxTest",

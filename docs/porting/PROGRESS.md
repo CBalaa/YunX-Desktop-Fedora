@@ -61,6 +61,8 @@
 - [~] JCEF 沙箱与安全参数（Linux 沙箱参数待 Phase 4.3 复核；冒烟运行未关闭沙箱）
 - [~] JavaFX 媒体：linux classifier 已接入；FFmpeg 4.x 兼容库缺失时自动回退 ffplay 并提示（Phase 4.4 探测已完成）
 
+- [x] XDG Portal 文件选择器客户端：`org.freedesktop.portal.FileChooser`（Open/SaveFile + Response uris，gdbus）接入目录/文件/另存为，Portal 不可用自动回退 Swing/AWT；协议 mock 测试 T-036（真实后端待实机）
+
 ## Phase 5 标准 Linux 桌面集成
 - [x] 外部打开/目录（Linux 分支：`xdg-open` 打开目录、`Desktop.open` 打开文件；"在文件中显示"降级为打开所在目录）
 - [~] 文件/目录选择器：Linux 用 Swing `JFileChooser` / AWT `FileDialog`（功能可用、非原生）；XDG Portal 原生选择器列为后续增强
