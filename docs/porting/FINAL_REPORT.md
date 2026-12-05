@@ -30,12 +30,12 @@
 | Phase 0 环境/基线/审计 | 完成 | `GOAL.md`、`research/`、`AUDIT.md`（748 行、75 项逐条审计） |
 | Phase 1 Linux 构建/启动 | 完成 | 容器内编译通过（1m23s）；89 单测通过；Xvfb 主窗口显示 + 截图；`TEST_REPORT` T-005~T-009 |
 | Phase 2 平台层/XDG/SQLite/凭证/单实例 | 完成（2.1 能力接口随 Phase 5 逐项落地） | XDG 目录落位（T-010）；双实例唤醒通过（T-011）；Secret Service 档位与降级（ADR-018）；89 单测（T-012） |
-| Phase 3 解析/下载/媒体/Gopeed | 完成（HTTP 直链下载/暂停/恢复/断点续传已真实测试；网盘账号链路需用户侧验证） | 系统 ffmpeg/ffplay/ffprobe 探测（T-013）；Gopeed linux 资产（T-014）；真实 96MB 下载校验 SHA256 + 暂停/恢复（T-025）；96 单测（T-015） |
+| Phase 3 解析/下载/媒体/Gopeed | 完成（HTTP 直链下载/暂停/恢复/断点续传已真实测试；网盘账号链路需用户侧验证） | 系统 ffmpeg/ffplay/ffprobe 探测（T-013）；Gopeed linux 资产（T-014）与官方 v2.0.0 内核真实启动（T-028）；真实 96MB 下载校验 SHA256 + 暂停/恢复（T-025）；99 单测（T-015+） |
 | Phase 4 JCEF/媒体 | 完成（登录 UI 全链路需真实会话） | JCEF 冒烟：pan.quark.cn 200、Cookie 读写（T-016/T-022）；JavaFX 媒体探测与回退 |
 | Phase 5 桌面集成 | 完成（按宿主能力降级） | 通知/休眠/外部打开/托盘策略（ADR-020/021）；96 单测（T-020） |
 | Phase 6 Niri | 部分完成（嵌套 Niri 会话已验证启动/app-id/通知/退出；完整 niri-session/HiDPI/输入法待验证） | WM_CLASS=`com-yunx-app-MainKt`（T-019）；嵌套 niri+Noctalia 会话（T-024）；`packaging/niri/` |
 | Phase 7 控制接口 | 完成（插件草案未验证） | `yunxctl` 全部命令 + 真实下载入队/暂停/恢复/完成（T-025）；状态/窗口命令（T-018）；Noctalia 插件 lint 通过、源注册可用（T-027，运行时启用待修，KI-011）；`packaging/noctalia-plugin/` + 验证步骤 |
-| Phase 8 打包 | 完成（安装/卸载已在一次性容器内验证） | tar.gz 230MB + RPM 220MB（T-017）；`.desktop` 校验通过；容器内 dnf 安装 → uid1001 启动 → yunxctl → 卸载无残留（T-023）；CI workflow |
+| Phase 8 打包 | 完成（安装/卸载已在一次性容器内验证） | tar.gz 230MB + RPM 220MB（T-017）；`.desktop` 与 `appstreamcli validate` 均通过（T-029）；容器内 dnf 安装 → uid1001 启动 → yunxctl → 卸载无残留（T-023）；CI workflow |
 | Phase 9 测试/性能/安全/报告 | 完成 | 96 单测、性能基线（T-021）、日志脱敏与凭证安全加固、本报告 |
 
 ## 4. 兼容矩阵与已知限制
@@ -60,8 +60,8 @@
 
 | 工件 | 大小 | SHA256 |
 | --- | --- | --- |
-| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,488,436 B（约 230 MB） | `2a1b6c09816403e94d903f7e9643b47d4e7cb7dd8277c64ba552cae07edab56a` |
-| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,962,365 B（约 220 MB） | `b88e8be47a34684d62dec87d08e9b7158eacad1db5700b9a580e8e675ed03a9f` |
+| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,488,441 B（约 230 MB） | `36e97e247cf73e4156a67db3953dbc8ff84878d771b76787fc111f215c9738a0` |
+| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,962,321 B（约 220 MB） | `d04adc604a48caca86ccacf3b32c91a8aa95abcee8d3ab7feee09bc993fdce3f` |
 
 说明：工件由 `scripts/package-linux.sh` 在 Fedora 45 容器内构建；`build/dist/` 为本地构建产物（不入库）。
 
@@ -91,6 +91,7 @@ tar xzf yunx-desktop-1.3.4.tar.gz                       # 便携
 7. **原生 Wayland**：Compose/Skiko 1.7.3 无 Wayland AWT 后端，只能经 XWayland（见 research §7）；后续需等 Compose/Skiko 演进。
 8. **应用内自更新在 Linux 禁用**（ADR-022），更新走 dnf；浏览器 Cookie 导入（Phase 4.2 子项）未迁移。
 9. **真实网盘账号解析链路未验证**：下载核心已用 HTTP 直链真实验证（含暂停/恢复/断点续传/哈希校验，T-025），但各网盘解析需要真实账号 Cookie，需用户环境复测。
+10. **Gopeed 应用内 P2P 任务链路未验证**：内核本身已真实启动并响应 API（T-028），但「应用入队磁力/种子 → 引擎执行 → 完成落盘」仍需真实种子测试。
 
 ## 9. Git 变更摘要
 

@@ -59,6 +59,7 @@ echo "[package] RPM: build/dist/$(basename "$RPM_FILE") ($(du -h "$RPM_FILE" | c
 
 echo "[package] 静态校验 …"
 desktop-file-validate "$STAGE/yunx-desktop.desktop" && echo "desktop-file-validate: OK"
+appstreamcli validate "$STAGE/yunx-desktop.metainfo.xml" && echo "appstreamcli validate: OK"
 echo "RPM 要求（Requires）:"
 rpm -qp --requires "$RPM_FILE" 2>/dev/null | sort | head -40
 echo "RPM 内容（%{_libdir}/%{name} + bin + desktop + icon + metainfo）:"

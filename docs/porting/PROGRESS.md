@@ -52,7 +52,7 @@
 - [x] 解析器逻辑复用验证（既有 VideoLinkParser/ShareLinkParser/StarSeaApi 等单测在 Linux 通过；真实网络/账号链路待用户侧验证）
 - [x] 下载核心（分块/重试/HLS/落盘/校验）单测在 Linux 通过（含 DownloadManager 直接下载集成测试）
 - [x] FFmpeg/FFprobe/FFplay 系统包检测与降级（Linux 命中 ffmpeg-free；缺失时合轨退回纯 Java；download() 明确提示用发行版包）
-- [x] Gopeed 引擎 Linux 产物与启动参数（linux-amd64 资产名、无后缀可执行文件、解包后补执行位；运行期联调待 Phase 3 补充验证）
+- [x] Gopeed 引擎 Linux 产物与启动参数：官方 linux-amd64 资产真实下载并启动，`/api/v1/info` 返回 linux/amd64/2.0.0（T-028）；无后缀可执行文件/补执行位单测（T-015+）
 
 ## Phase 4 JCEF 浏览器、账号登录与媒体渲染
 - [x] JCEF linux-amd64 原生库装载（maven 原生包由 jcefmaven 从 classpath 安装；发布包仍需 Phase 8 打 tar.gz）
@@ -83,7 +83,7 @@
 
 ## Phase 8 Linux 安装包与发布工程
 - [x] jpackage app-image + tar.gz（230MB，含 JCEF 原生库）
-- [x] Desktop Entry + 图标（hicolor 256/48）+ AppStream metainfo（`desktop-file-validate` 通过）
+- [x] Desktop Entry + 图标（hicolor 256/48）+ AppStream metainfo（`desktop-file-validate` 与 `appstreamcli validate` 均通过，T-029）
 - [x] RPM（手写 rpmbuild spec，`build/dist/*.rpm` 220MB，227 条文件清单）
 - [x] 自动更新：Linux 禁用应用内自更新，改走 `dnf upgrade`（ADR-022）
 - [x] CI：`.github/workflows/linux-ci.yml`（Ubuntu + JDK17 编译/单测）
