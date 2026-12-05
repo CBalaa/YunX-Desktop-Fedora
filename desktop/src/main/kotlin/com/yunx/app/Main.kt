@@ -25,6 +25,7 @@ import com.yunx.app.util.RenderApiChooser
 import com.yunx.app.util.SingleInstance
 import com.yunx.app.util.TrayManager
 import com.yunx.app.util.Win32PopupMenu
+import com.yunx.app.util.WindowActivation
 import com.yunx.app.util.WindowFx
 import androidx.compose.ui.graphics.toComposeImageBitmap
 
@@ -32,6 +33,8 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 // 关掉「退出时弹原生 Error 对话框」这个默认行为（见 application{} 里的 windowErrorHandler）
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    // Linux：先把 java.util.prefs 落到 XDG_CONFIG_HOME（必须在 AppContext/Preferences 首次使用之前）
+    com.yunx.app.platform.XdgDirs.applyPreferencesRoot()
     // 渲染后端：默认 OPENGL（GPU 渲染，动画流畅且文字清晰，2026-09-05 用户实测确认）。
     // 实测数据（125% DPI）：SOFTWARE 每帧 CPU 光栅化约 130 万像素，设置/下载页持续交互只有
     // ~10 FPS 且 UI 线程饱和；DIRECT3D 动画流畅但文字灰度发虚且 hinting 调节无效；
@@ -70,6 +73,8 @@ fun main(args: Array<String>) {
         SingleInstance.focusExistingWindow()
         return
     }
+    // 第一个实例：Linux 下启动本地 socket 监听，供后续实例唤醒主窗口（Windows 内部为空操作）
+    SingleInstance.startActivationListener()
 
     // ★ 老旧 / 基础显示适配器（如 ATI Radeon 3000）上，OPENGL(ANGLE) 会出现「界面有形状、
     //   但一个文字都不渲染」，这类设备由 [RenderApiChooser] 自动退到 SOFTWARE。
@@ -161,6 +166,7 @@ fun main(args: Array<String>) {
             //   Windows 上就表现为「退出瞬间闪两个崩溃报告框」
             runCatching { HeadlessWebView.closeQuietly() }
             JcefHolder.disposeQuietly()
+            com.yunx.app.util.SingleInstance.dispose()
         }
     )
 
@@ -177,6 +183,14 @@ fun main(args: Array<String>) {
         var closeRequested by remember { mutableStateOf(false) }
         // 抑制关闭请求：程序化隐藏窗口（最小化到托盘）时为 true，避免 onCloseRequest 重跑导致弹窗闪烁
         var suppressCloseRequest by remember { mutableStateOf(false) }
+        // 第二个实例通过本地 socket 唤醒主窗口：socket 线程 → Swing EDT → Compose 状态 → 还原窗口
+        var activationTick by remember { mutableStateOf(0) }
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            val unregister = WindowActivation.register {
+                javax.swing.SwingUtilities.invokeLater { activationTick++ }
+            }
+            onDispose { unregister() }
+        }
         // 启动器闪屏模式（launcher 注入 YUNXPC_SPLASH=1）：窗口可见性由 Compose 控制，
         // WindowFx 在窗口显示瞬间把透明度压到 0，内容首帧就绪后渐入，与闪屏淡出交叉衔接。
         // 注意：不能用 Window(visible=false) + 外部 setVisible(true)——Compose 状态同步会
@@ -257,6 +271,18 @@ fun main(args: Array<String>) {
                 com.yunx.app.ui.components.PreviewFullscreen.window = window
                 // 剪贴板分享链接弹窗：主窗口引用用于「主窗口失焦时才弹」判断 + 「打开」时切回前台
                 ClipboardLinkController.mainWindow = mainWindow
+            }
+            // 单实例唤醒：第二个实例发来的 activate 请求 → 还原/置前主窗口（Linux socket 方案）
+            androidx.compose.runtime.LaunchedEffect(activationTick) {
+                if (activationTick == 0) return@LaunchedEffect
+                val w = mainWindow ?: return@LaunchedEffect
+                runCatching {
+                    if ((w.extendedState and java.awt.Frame.ICONIFIED) != 0) w.extendedState = java.awt.Frame.NORMAL
+                    w.isVisible = true
+                    w.toFront()
+                    w.requestFocus()
+                }.onFailure { com.yunx.app.util.Log.w("YunX-SingleInstance", "还原主窗口失败：${it.message}") }
+                com.yunx.app.util.Log.i("YunX-SingleInstance", "已按第二个实例的请求还原主窗口")
             }
             // 「上次关闭位置」/「自定义」还原：用 AWT 屏幕像素坐标，避开 WindowState 的 dp/density 换算。
             // 只在启动时执行一次；记录的坐标不可见（如副屏被拔掉）时不动，交给平台默认位置。

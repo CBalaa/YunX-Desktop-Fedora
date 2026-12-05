@@ -26,11 +26,11 @@
 - 规避：Linux 优先 Secret Service（libsecret），不可用回退 0600 文件 + AES-GCM；检测到 DPAPI 密文时提示"需要重新登录"，不做静默迁移。
 - 计划：Phase 2.4。
 
-## KI-005 JavaFX 媒体依赖系统 GStreamer 插件
-- 现象：`javafx-media` linux 原生库需要 gtk3/gstreamer 插件；缺插件时音乐/视频预览失败。
-- 影响：媒体预览功能可能降级；不能影响核心下载。
-- 规避：启动时探测库/插件可用性，缺失则禁用预览并提示安装（FFmpeg 预览路径仍可用）；记录到 COMPATIBILITY。
-- 计划：Phase 4.4。
+## KI-005 JavaFX 媒体依赖 FFmpeg 4.x 兼容库（Fedora 45 系统 ffmpeg 是 9.x）
+- 现象：`javafx-media:17.0.13:linux` 内的 `libavplugin-ffmpeg-56..59.so` 动态依赖 `libavcodec.so.58` 等 FFmpeg 4.x soname；Fedora 45 系统 ffmpeg-free 9.0.2 提供的是更高版本 soname。
+- 影响：JavaFX MediaView 预览在纯 Fedora 45 上可能不可用（ffplay/系统 ffmpeg 路径不受影响）。
+- 规避：启动时探测 JavaFX 媒体原生库能否加载，失败则禁用 MediaView 预览并提示（可用 ffplay/外部播放）；RPM 依赖里不强制 rpmfusion，文档说明可选安装 `compat-ffmpeg4`（rpmfusion）以启用 JavaFX 预览。
+- 计划：Phase 4.4（探测 + 降级 + 文档）。
 
 ## KI-006 JCEF 原生库与 Chromium 沙箱
 - 现象：JCEF 需下载/解包 Linux 原生包（约 132 MB），Chromium 在部分内核/容器下沙箱受限。

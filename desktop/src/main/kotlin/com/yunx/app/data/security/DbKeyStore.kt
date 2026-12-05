@@ -2,6 +2,7 @@ package com.yunx.app.data.security
 
 import com.yunx.app.platform.MachineIdentity
 import com.yunx.app.platform.Platform
+import com.yunx.app.platform.SecretService
 import com.yunx.app.util.Log
 import com.sun.jna.platform.win32.Crypt32Util
 import java.io.File
@@ -22,7 +23,7 @@ import javax.crypto.spec.SecretKeySpec
  * | --- | --- | --- | --- |
  * | [LOOSE] 宽松 | 明文 SQLite | AES-256-GCM | **明文**（现状，换机器/便携用这档） |
  * | [NORMAL] 普通（默认） | 明文 SQLite | AES-256-GCM | 用**本机派生密钥**包裹（绑定本机） |
- * | [STRICT] 较为严格 | 明文 SQLite | AES-256-GCM | 用 **Windows DPAPI** 包裹（绑定当前 Windows 用户；Linux 暂不支持，见 [isSupported]） |
+ * | [STRICT] 较为严格 | 明文 SQLite | AES-256-GCM | 用系统密钥保护：**Windows=DPAPI**（绑定当前用户）/ **Linux=Secret Service**（系统密钥环） |
  * | [STRICTEST] 严格 | 整体加密（SQLCipher） | 同上 | DPAPI —— **尚未支持**，见 [isSupported] |
  *
  * ★ 关键取舍：前三档保护的都是**密钥**，库里的凭证列本来就是 AES 密文，所以**切档只需重新包裹 32 字节密钥**，
@@ -34,10 +35,15 @@ enum class DbEncryptionLevel(val id: String, val label: String) {
     STRICT("strict", "较为严格"),
     STRICTEST("strictest", "严格");
 
-    /** 该档位在当前系统上是否可用：严格档需要 SQLCipher 原生库（未支持）；DPAPI 档仅 Windows 可用 */
+    /**
+     * 该档位在当前系统上是否可用：
+     * - STRICTEST：需要 SQLCipher 原生库，未支持；
+     * - STRICT：Windows 用 DPAPI 恒可用；Linux 需要 Secret Service（密钥环不可用时禁用本档，
+     *   UI 会明确提示，绝不退化成一个假的"已保护"状态）。
+     */
     val isSupported: Boolean get() = when (this) {
         STRICTEST -> false
-        STRICT -> Platform.isWindows
+        STRICT -> if (Platform.isWindows) true else SecretService.isAvailable()
         else -> true
     }
 
@@ -56,7 +62,7 @@ enum class DbEncryptionLevel(val id: String, val label: String) {
  * 封装格式（全部以 `yunx:key:` 开头，便于与老版本的「裸 32 字节」区分）：
  * - 宽松：[KEY_FILE] 里直接是 32 字节原始密钥（与历史版本一致，天然兼容）；
  * - 普通：`yunx:key:mk:v1:<salt b64>:<iv b64>:<ct b64>`，包裹密钥 = PBKDF2(机器指纹, salt)；
- * - 较为严格：`yunx:key:dpapi:v1:<blob b64>`，包裹密钥交给 Windows DPAPI。
+ * - 较为严格：Windows=`yunx:key:dpapi:v1:<blob b64>`（DPAPI）；Linux=`yunx:key:ss:v1:<条目 id>`（Secret Service，密钥存在系统密钥环里，文件只留引用）。
  */
 object DbKeyStore {
 
@@ -110,8 +116,11 @@ object DbKeyStore {
      */
     fun switchLevel(file: File, from: DbEncryptionLevel, to: DbEncryptionLevel) {
         require(to.isSupported) { "该加密等级暂未支持：${to.label}" }
+        // ★ 必须在覆盖文件之前取出旧 Secret Service 条目 id（切出 STRICT 档后旧条目要清理）
+        val previousSecretId = if (!Platform.isWindows) oldSecretServiceId(file) else null
         val key = loadOrCreate(file, from)
         writeWrapAtomically(file, key, to)
+        if (from == DbEncryptionLevel.STRICT && previousSecretId != null) SecretService.clear(previousSecretId)
     }
 
     /** 按档位解包；失败时抛出（调用方据此提示并保持现档位） */
@@ -126,12 +135,20 @@ object DbKeyStore {
         if (actual != level) {
             Log.w(TAG, "密钥封装格式（${actual.label}）与配置档位（${level.label}）不一致，按文件实际格式解包")
         }
-        return when (actual) {
-            DbEncryptionLevel.NORMAL -> unwrapMachineKey(body.removePrefix("mk:v1:"))
-            else -> unwrapDpapi(body.removePrefix("dpapi:v1:"))
-        }.also {
-            require(it.size == 32) { "invalid credential key length" }
+        val key = when {
+            body.startsWith("mk:v1:") -> unwrapMachineKey(body.removePrefix("mk:v1:"))
+            body.startsWith("dpapi:v1:") -> {
+                require(Platform.isWindows) { "DPAPI 密文只能在 Windows 上解开（Linux 下请重新登录）" }
+                unwrapDpapi(body.removePrefix("dpapi:v1:"))
+            }
+            body.startsWith("ss:v1:") -> {
+                require(SecretService.isAvailable()) { "当前系统没有可用的 Secret Service，无法解开该密钥（请重新登录）" }
+                unwrapSecretService(body.removePrefix("ss:v1:"))
+            }
+            else -> throw IllegalStateException("未知的密钥封装格式")
         }
+        require(key.size == 32) { "invalid credential key length" }
+        return key
     }
 
     // ---------- 具体封装实现 ----------
@@ -141,7 +158,9 @@ object DbKeyStore {
         val content = when (level) {
             DbEncryptionLevel.LOOSE -> key
             DbEncryptionLevel.NORMAL -> wrapMachineKey(key).toByteArray(Charsets.UTF_8)
-            DbEncryptionLevel.STRICT -> wrapDpapi(key).toByteArray(Charsets.UTF_8)
+            DbEncryptionLevel.STRICT ->
+                if (Platform.isWindows) wrapDpapi(key).toByteArray(Charsets.UTF_8)
+                else wrapSecretService(key).toByteArray(Charsets.UTF_8)
             DbEncryptionLevel.STRICTEST -> throw IllegalStateException("严格档需要 SQLCipher 支持，暂未实现")
         }
         file.parentFile?.mkdirs()
@@ -224,7 +243,27 @@ object DbKeyStore {
     /** 是否 Windows（DPAPI 仅在 Windows 上可用；判断收敛到 [Platform]） */
     private fun isWindows(): Boolean = Platform.isWindows
 
-    /** 较为严格档：Windows DPAPI（CryptProtectData，绑定当前登录用户） */
+    /** 较为严格档（Linux）：密钥存进 Secret Service 密钥环，文件里只留条目 id */
+    private fun wrapSecretService(key: ByteArray): String {
+        require(!Platform.isWindows) { "Linux Secret Service 封装不适用于 Windows" }
+        val id = SecretService.store(key)
+        return "$PREFIX" + "ss:v1:$id"
+    }
+
+    private fun unwrapSecretService(id: String): ByteArray {
+        require(id.isNotBlank()) { "malformed secret-service blob" }
+        return SecretService.lookup(id.trim()) ?: throw IllegalStateException("系统密钥环里找不到该密钥（可能已被删除，需重新登录）")
+    }
+
+    /** 旧文件里若记录着 Secret Service 条目 id，取出用于清理 */
+    private fun oldSecretServiceId(file: File): String? = runCatching {
+        val bytes = file.readBytes()
+        if (bytes.size >= 4096) return@runCatching null
+        val text = String(bytes, Charsets.UTF_8)
+        text.removePrefix(PREFIX).takeIf { it.startsWith("ss:v1:") }?.removePrefix("ss:v1:")?.trim()?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    /** 较为严格档（Windows）：DPAPI（CryptProtectData，绑定当前登录用户） */
     private fun wrapDpapi(key: ByteArray): String {
         require(isWindows()) { "DPAPI 仅在 Windows 上可用" }
         val blob = Crypt32Util.cryptProtectData(key)

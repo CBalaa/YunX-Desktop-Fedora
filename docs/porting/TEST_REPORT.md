@@ -27,6 +27,12 @@
 | T-007 | 容器内 `:desktop:compileKotlin :desktop:compileTestKotlin` | Fedora 45 容器 | 通过（1m23s，6 个任务执行） | `build/logs/build-linux.log` |
 | T-008 | 容器内 `:desktop:test`（首次） | Fedora 45 容器 | **失败**：85 测试中 9 失败，全部为 `DbKeyStore$MachineFingerprintUnavailable`（Linux 没有 `MachineGuid`） | `/tmp/container-test1.log`、`build/test-results/test/*.xml` |
 | T-008b | 新增 `platform/MachineIdentity`（Windows=MachineGuid / Linux=/etc/machine-id→用户级兜底）后重跑 | Fedora 45 容器 | 通过：`BUILD SUCCESSFUL in 1m 46s`，22 个测试类 86 个测试 0 失败 0 跳过 | `build/logs/test-linux.log` |
+| T-010 | XDG 目录落位验证（`scripts/test-single-instance.sh`） | Fedora 45 容器 + Xvfb | 通过：数据=`~/.local/share/yunx-desktop`、偏好=`~/.config/yunx-desktop/prefs`、单实例锁/socket 在 `XDG_RUNTIME_DIR`（容器未设置该变量 → 回退 `~/.local/share/yunx-run/`，符合设计） | `build/logs/si-first.log` |
+| T-011 | 单实例唤醒（两次尝试） | Fedora 45 容器 + Xvfb | 第 1 次失败：监听线程启动即退出（`ServerSocketChannel.open()` 默认是 INET 协议族，绑定 Unix 地址抛 `UnsupportedAddressTypeException`，message 为 null）；改为 `ServerSocketChannel.open(StandardProtocolFamily.UNIX)` 后第 2 次**通过**：socket 文件 `srwxr-xr-x` 存在、第二个实例发送唤醒请求并退出（gradlew 0）、第一个实例收到请求且仍存活 | `/tmp/single-instance1.log`、`build/logs/si-first.log`、`si-second.log`、`si-after-wake.png` |
+| T-012 | Phase 2 单测回归 | Fedora 45 容器 | 通过：89 个测试（23 类）0 失败 | `build/logs/test-linux.log` |
+| T-013 | Linux ffmpeg/ffplay/ffprobe 探测 | Fedora 45 容器 | 通过：PATH 探测命中系统 ffmpeg-free（`/usr/bin/ffmpeg` 等）、Linux 下 download() 明确拒绝下载 Windows 构建、ffplay 命令行不含 `-left/-top` 离屏参数 | `build/logs/test-linux.log` |
+| T-014 | Gopeed Linux 资产名/内核名 | Fedora 45 容器 | 通过：资产名 `gopeed-web-v2.0.0-linux-amd64.zip`、内核文件 `bin/gopeed`（无 .exe） | `build/logs/test-linux.log` |
+| T-015 | Phase 3 单测回归 | Fedora 45 容器 | 通过：96 个测试（26 类）0 失败 0 跳过 | `build/logs/test-linux.log` |
 | T-009 | Xvfb 下 `:desktop:run` 主窗口验证 | Fedora 45 容器 + Xvfb | **通过**：窗口 id=2097159、1600×1000 截图非空白（欢迎页 + 公告弹窗，中文正常）、平台行 `linux-x86_64 (os=Linux, arch=amd64, jvm=17.0.21.1)`、渲染后端 SOFTWARE、进程退出码 0 | `build/logs/run-linux-run.log`、`build/logs/run-linux-shot.png` |
 
 ## 失败记录与修复结论

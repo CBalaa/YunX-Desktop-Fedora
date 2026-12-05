@@ -41,18 +41,18 @@
 - [~] Phase 1 文档 + Git 检查点（文档已补，检查点提交中）
 
 ## Phase 2 平台抽象、数据存储与基础系统服务
-- [ ] 平台适配层（platform 包接口 + Windows/Linux 实现）
-- [ ] XDG Base Directory 数据目录
-- [ ] SQLite 官方跨平台驱动验证
-- [ ] Linux 凭证保护（Secret Service 优先 + 回退）
-- [ ] 单实例机制（Linux 文件锁 + 本地 socket）
+- [~] 平台适配层（platform 包：已落地 Platform/XdgDirs/MachineIdentity；能力接口随 Phase 5 逐项补齐）
+- [x] XDG Base Directory 数据/缓存/配置目录（ADR-016）
+- [x] SQLite 官方跨平台驱动验证（Phase 1 单测已覆盖）
+- [x] Linux 凭证保护：STRICT 档 Linux 用 Secret Service（`ss:v1`，`secret-tool`/`gdbus` 探测；密钥环不可用则禁用该档），普通档本机派生密钥（ADR-018）
+- [x] 单实例机制（Linux 文件锁 + 本地 socket 唤醒，ADR-017）
 - [ ] 通知、托盘、主题、文件选择器、剪贴板、保持唤醒等系统服务
 
 ## Phase 3 网盘解析与下载核心移植
-- [ ] 解析器全量验证（百度/夸克/UC/迅雷/123/天翼/蓝奏/星光/...）
-- [ ] 下载核心（分块/重试/HLS/落盘/校验）测试通过
-- [ ] FFmpeg/FFprobe/FFplay 检测与降级
-- [ ] Gopeed 引擎 Linux 产物与启动参数
+- [x] 解析器逻辑复用验证（既有 VideoLinkParser/ShareLinkParser/StarSeaApi 等单测在 Linux 通过；真实网络/账号链路待用户侧验证）
+- [x] 下载核心（分块/重试/HLS/落盘/校验）单测在 Linux 通过（含 DownloadManager 直接下载集成测试）
+- [x] FFmpeg/FFprobe/FFplay 系统包检测与降级（Linux 命中 ffmpeg-free；缺失时合轨退回纯 Java；download() 明确提示用发行版包）
+- [x] Gopeed 引擎 Linux 产物与启动参数（linux-amd64 资产名、无后缀可执行文件、解包后补执行位；运行期联调待 Phase 3 补充验证）
 
 ## Phase 4 JCEF 浏览器、账号登录与媒体渲染
 - [ ] JCEF linux-amd64 原生库装载（JcefNativesInstaller Linux 分支）

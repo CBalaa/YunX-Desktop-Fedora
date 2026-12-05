@@ -8,10 +8,10 @@
 | # | 功能 | Windows 现状（上游） | Linux 目标方案 | 状态 | 验证方式 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 构建产物 | jpackage exe + portable zip + installer.iss | jpackage app-image + tar.gz + RPM（手写 spec） | 待移植 | `scripts/package-linux.sh` 产物 + 安装/卸载 |
-| 2 | 数据目录 | `%LOCALAPPDATA%\YunX-Desktop`、注册表 | XDG Base Directory（`~/.local/share`、`~/.cache`、`XDG_RUNTIME_DIR`） | 待移植 | 启动后目录/日志检查 |
+| 2 | 数据目录 | `%LOCALAPPDATA%\YunX-Desktop`、注册表 | XDG Base Directory（`~/.local/share`、`~/.cache`、`~/.config`、`XDG_RUNTIME_DIR`） | 已验证（Phase 2.2，Xvfb 运行下目录/偏好/socket 落位正确） | 启动后目录/日志检查 |
 | 3 | SQLite | 裁剪 `libs/sqlite-jdbc-...-win.jar` | 官方 `org.xerial:sqlite-jdbc:3.47.1.0` | 已验证（Phase 1：86 单测含 DB/DAO 用例通过） | 容器内单测 + 启动后 DB 读写 |
-| 4 | 凭证保护 | DPAPI（`DbKeyStore`/`CredentialCipher`） | Secret Service（libsecret/D-Bus）优先，回退 0600 AES-GCM | 待移植 | 单测 + 无 Secret Service 场景降级验证 |
-| 5 | 单实例/唤醒已有窗口 | named mutex + `FindWindow` + 注册表 | `XDG_RUNTIME_DIR` 文件锁 + 本地 socket | 部分（文件锁已有 Linux 路径；唤醒待 Phase 2.5） | 双实例启动测试 |
+| 4 | 凭证保护 | DPAPI（`DbKeyStore`/`CredentialCipher`） | Windows=DPAPI / Linux=Secret Service（`ss:v1`，`secret-tool`），无密钥环时禁用该档；普通档=本机派生密钥 | 已实现，待有密钥环的真实桌面验证（容器内无密钥环，验证降级路径） | 单测 + 无 Secret Service 场景降级验证 + 真实 GNOME/KWallet 环境复测 |
+| 5 | 单实例/唤醒已有窗口 | named mutex + `FindWindow` + 注册表 | `XDG_RUNTIME_DIR` 文件锁 + 本地 socket `activate` | 已验证（Phase 2.5，双实例测试通过） | 双实例启动测试 |
 | 6 | 托盘 | Win32 Shell_NotifyIcon + 自绘菜单 | AWT SystemTray（依赖 SNI host，如 Noctalia） | 待移植 | 有 SNI host 环境验证；无则禁用并提示 |
 | 7 | 通知 | Windows Toast（`WindowsToastNotifier`） | Freedesktop D-Bus `org.freedesktop.Notifications` | 待移植 | `gdbus`/通知守护进程下验证 |
 | 8 | 文件/文件夹选择器 | Win32 对话框 + `picker/PositionPicker.cs` | XDG Desktop Portal 优先，AWT FileDialog 回退 | 待移植 | 保存/打开目录流程手测 |
@@ -22,8 +22,8 @@
 | 13 | 浏览器 Cookie 导入 | DPAPI 解密 Chrome/Edge | Linux Chrome 加密（Secret Service）读取，失败显式提示 | 待移植 | 导入登录态验证 |
 | 14 | JCEF 内嵌浏览器 | 下载/解包 Windows natives | `jcef-natives-linux-amd64` 同版本 | 部分已验证（Phase 1：Linux 原生包装载、Chromium 子进程启动；登录页/Cookie 待 Phase 4） | Xvfb 下加载登录页 + Cookie 持久化 |
 | 15 | JavaFX 媒体 | win classifier native | linux classifier + 系统 GStreamer（gtk3/nss 等） | 已移植待验证 | 音乐/视频预览 |
-| 16 | FFmpeg | 内嵌/自带二进制 | 系统 `ffmpeg/ffprobe/ffplay`（ffmpeg-free） | 待移植 | 合并/转码/预览；缺失降级 |
-| 17 | Gopeed 引擎 | 内置 Windows 二进制/路径 | Linux 二进制与配置路径适配 | 待移植 | 下载任务跑通 |
+| 16 | FFmpeg | 内嵌/自带二进制 | 系统 `ffmpeg/ffprobe/ffplay`（ffmpeg-free） | 已验证（检测/合轨路径；在线预览独立 ffplay 窗口） | 合并/转码/预览；缺失降级 |
+| 17 | Gopeed 引擎 | 内置 Windows 二进制/路径 | Linux 二进制与配置路径适配（`gopeed-web-*-linux-amd64`、`bin/gopeed`） | 已移植待运行验证 | 下载任务跑通 |
 | 18 | 深色模式 | 注册表 `AppsUseLightTheme` | Portal `color-scheme`/GTK 设置 | 待移植 | 切换系统主题后应用跟随 |
 | 19 | 窗口特效（淡入淡出/圆角） | DWM/Win32 API | 无对应能力（Compose 侧降级，不做伪造） | 降级 | 视觉检查 + 代码路径确认 |
 | 20 | 标题栏（Mica/自绘） | `WindowsTitleBar` | 无 Mica；保持 Compose 默认标题栏/自绘降级 | 降级 | 截图检查 |

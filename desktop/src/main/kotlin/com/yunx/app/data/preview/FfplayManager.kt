@@ -50,10 +50,17 @@ object FfplayManager {
 
     private const val TAG = "YunX-Ffplay"
 
-    private const val EXE_NAME = "ffplay.exe"
+    /**
+     * 可执行文件名：Windows 带 `.exe` 后缀，Linux 无后缀。
+     * Linux 一律使用系统包提供的 ffmpeg（ffmpeg-free），不下载 Windows 构建。
+     */
+    private val exeName: String get() = if (isWindows()) "ffplay.exe" else "ffplay"
 
     /** DASH 合轨用到的可执行文件（与 ffplay 同包，一起解出来） */
-    private const val FFMPEG_EXE = "ffmpeg.exe"
+    private val ffmpegName: String get() = if (isWindows()) "ffmpeg.exe" else "ffmpeg"
+
+    /** 探测时长用的 ffprobe */
+    private val ffprobeName: String get() = if (isWindows()) "ffprobe.exe" else "ffprobe"
 
     /** ffplay 默认 UA 是 `Lavf/...`，很多平台的 CDN 会因此 403，缺省补一个 Chrome UA */
     private const val DEFAULT_UA =
@@ -122,20 +129,29 @@ object FfplayManager {
     val installDir: File get() = File(AppContext.dataDir, "tools/ffmpeg")
 
     /** 私有目录下的 ffplay 可执行文件 */
-    val privateExe: File get() = File(installDir, "bin/$EXE_NAME")
+    val privateExe: File get() = File(installDir, "bin/$exeName")
 
     /** 私有目录下的 ffmpeg 可执行文件（DASH 合轨用） */
-    private val privateFfmpeg: File get() = File(installDir, "bin/$FFMPEG_EXE")
+    private val privateFfmpeg: File get() = File(installDir, "bin/$ffmpegName")
 
-    /** 常见安装目录（PATH 未命中时兜底） */
+    /** 私有目录下的 ffprobe */
+    private val privateFfprobe: File get() = File(installDir, "bin/$ffprobeName")
+
+    /** 常见安装目录（PATH 未命中时兜底）。Linux 由发行版包管理器安装到 /usr/bin，通常 PATH 已覆盖 */
     private val commonDirs: List<File> = buildList {
-        System.getenv("ProgramFiles")?.let { add(File(it, "ffmpeg/bin")) }
-        System.getenv("ProgramFiles(x86)")?.let { add(File(it, "ffmpeg/bin")) }
-        System.getenv("LOCALAPPDATA")?.let {
-            add(File(it, "Microsoft/WinGet/Links"))
-            add(File(it, "Programs/ffmpeg/bin"))
+        if (isWindows()) {
+            System.getenv("ProgramFiles")?.let { add(File(it, "ffmpeg/bin")) }
+            System.getenv("ProgramFiles(x86)")?.let { add(File(it, "ffmpeg/bin")) }
+            System.getenv("LOCALAPPDATA")?.let {
+                add(File(it, "Microsoft/WinGet/Links"))
+                add(File(it, "Programs/ffmpeg/bin"))
+            }
+            add(File("C:/ffmpeg/bin"))
+        } else {
+            add(File("/usr/bin"))
+            add(File("/usr/local/bin"))
+            add(File("/opt/ffmpeg/bin"))
         }
-        add(File("C:/ffmpeg/bin"))
     }
 
     @Volatile
@@ -150,31 +166,35 @@ object FfplayManager {
     @Volatile
     private var checkedFfmpeg = false
 
-    fun isWindows(): Boolean = WindowsTitleBar.isWindows
+    @Volatile
+    private var cachedFfprobe: File? = null
+
+    @Volatile
+    private var checkedFfprobe = false
+
+    fun isWindows(): Boolean = com.yunx.app.platform.Platform.isWindows
 
     /**
      * 定位可用的 ffplay（结果带缓存）。顺序：私有目录 → PATH → 常见安装目录。
-     * 非 Windows 直接返回 null（ffplay 嵌入方案仅 Windows 生效）。
+     * Linux 下命中系统包提供的 ffplay（预览时使用独立窗口，不做 Win32 嵌入）。
      */
     @Synchronized
     fun locate(forceRefresh: Boolean = false): File? {
-        if (!isWindows()) return null
         if (!forceRefresh && checked) return cached
-        val found = detectExe(EXE_NAME, privateExe)
+        val found = detectExe(exeName, privateExe)
         cached = found
         checked = true
         return found
     }
 
     /**
-     * 定位可用的 ffmpeg（结果带缓存），供 DASH 合轨使用。顺序同 [locate]。
-     * 非 Windows 返回 null（当前合轨兜底为纯 Java 实现，不受平台限制）。
+     * 定位可用的 ffmpeg（结果带缓存），供 DASH 合轨 / HLS 转封装使用。顺序同 [locate]。
+     * Linux 命中系统 ffmpeg（ffmpeg-free / rpmfusion ffmpeg）；都没有时返回 null，合轨退回纯 Java 实现。
      */
     @Synchronized
     fun locateFfmpeg(forceRefresh: Boolean = false): File? {
-        if (!isWindows()) return null
         if (!forceRefresh && checkedFfmpeg) return cachedFfmpeg
-        val found = detectExe(FFMPEG_EXE, privateFfmpeg)
+        val found = detectExe(ffmpegName, privateFfmpeg)
         cachedFfmpeg = found
         checkedFfmpeg = true
         return found
@@ -195,10 +215,7 @@ object FfplayManager {
     @Synchronized
     fun uninstall(): Boolean {
         // 先失效缓存：无论删除成败，下次 locate() 都重新探测磁盘事实
-        cached = null
-        checked = false
-        cachedFfmpeg = null
-        checkedFfmpeg = false
+        invalidateCaches()
         if (!installDir.exists()) return false
         val ok = installDir.deleteRecursively()
         if (ok) {
@@ -210,13 +227,16 @@ object FfplayManager {
     }
 
     private fun detectExe(name: String, privateFile: File): File? {
-        privateFile.takeIf { it.isFile }?.let { return it }
+        privateFile.takeIf { it.isExecutableFile() }?.let { return it }
         pathSearch(name)?.let { return it }
         commonDirs.forEach { dir ->
-            File(dir, name).takeIf { it.isFile }?.let { return it }
+            File(dir, name).takeIf { it.isExecutableFile() }?.let { return it }
         }
         return null
     }
+
+    /** Linux 上必须是可执行文件；Windows 只看存在（.exe 天然可执行） */
+    private fun File.isExecutableFile(): Boolean = isFile && (isWindows() || canExecute())
 
     private fun pathSearch(name: String): File? {
         val path = System.getenv("PATH") ?: return null
@@ -225,7 +245,27 @@ object FfplayManager {
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .map { File(it, name) }
-            .firstOrNull { it.isFile }
+            .firstOrNull { it.isExecutableFile() }
+    }
+
+    /** 定位系统 ffprobe（合轨进度探测用；Linux 与 ffmpeg 同目录） */
+    @Synchronized
+    fun locateFfprobe(forceRefresh: Boolean = false): File? {
+        if (!forceRefresh && checkedFfprobe) return cachedFfprobe
+        val found = detectExe(ffprobeName, privateFfprobe)
+        cachedFfprobe = found
+        checkedFfprobe = true
+        return found
+    }
+
+    /** 清除探测缓存（安装 / 卸载后调用） */
+    internal fun invalidateCaches() {
+        cached = null
+        checked = false
+        cachedFfmpeg = null
+        checkedFfmpeg = false
+        cachedFfprobe = null
+        checkedFfprobe = false
     }
 
     /**
@@ -233,7 +273,11 @@ object FfplayManager {
      * 依次尝试 [candidates]，全部失败返回最后一个错误；协程取消会原样抛出。
      */
     suspend fun download(onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<File> {
-        if (!isWindows()) return Result.failure(IOException("仅支持 Windows"))
+        if (!isWindows()) {
+            return Result.failure(
+                IOException("Linux 下请用发行版包管理器安装 ffmpeg（如 dnf install ffmpeg-free），本应用不下载 Windows 构建")
+            )
+        }
         return withContext(Dispatchers.IO) {
             // OkHttp 的 execute() 是阻塞的、不响应协程取消；用「看门狗」子协程在取消瞬间
             // 把所有在飞 Call 一并 cancel()，否则用户点「取消下载」会毫无反应。
@@ -254,8 +298,7 @@ object FfplayManager {
                         cached = exe
                         checked = true
                         // 同一次解包也带来了 ffmpeg.exe / ffprobe.exe，顺手刷新缓存
-                        cachedFfmpeg = privateFfmpeg.takeIf { it.isFile }
-                        checkedFfmpeg = true
+                        invalidateCaches()
                         Log.i(TAG, "ffmpeg 下载完成: ${exe.absolutePath}")
                         return@withContext Result.success(exe)
                     } catch (t: Throwable) {
@@ -475,7 +518,7 @@ object FfplayManager {
                 if (name.contains("/bin/") && (lower.endsWith(".exe") || lower.endsWith(".dll"))) {
                     val outFile = File(outBin, name.substringAfterLast('/'))
                     outFile.outputStream().buffered().use { out -> zis.copyTo(out) }
-                    if (outFile.name.equals(EXE_NAME, ignoreCase = true)) found = true
+                    if (outFile.name.equals(exeName, ignoreCase = true)) found = true
                 }
                 zis.closeEntry()
             }

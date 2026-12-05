@@ -2,6 +2,7 @@ package com.yunx.app.data.security
 
 import com.yunx.app.AppContext
 import com.yunx.app.data.prefs.SettingsRepository
+import com.yunx.app.platform.Platform
 import com.yunx.app.util.Log
 import java.io.File
 
@@ -53,7 +54,11 @@ object DbEncryptionManager {
     fun switchTo(target: DbEncryptionLevel): Result<DbEncryptionLevel?> = runCatching {
         require(target.isSupported) {
             when (target) {
-                DbEncryptionLevel.STRICT -> "「${target.label}」档依赖 Windows DPAPI，当前系统不支持"
+                DbEncryptionLevel.STRICT -> if (Platform.isWindows) {
+                    "「${target.label}」档依赖 Windows DPAPI，当前系统不支持"
+                } else {
+                    "「${target.label}」档需要系统密钥环（Secret Service），当前系统没有可用的密钥环"
+                }
                 DbEncryptionLevel.STRICTEST -> "「${target.label}」档需要 SQLCipher 原生库，暂未支持"
                 else -> "「${target.label}」档在当前系统不可用"
             }

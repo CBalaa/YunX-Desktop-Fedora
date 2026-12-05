@@ -20,12 +20,11 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
 
 /**
- * Gopeed 内核（Windows exe）的云端获取：从 **Gopeed 官方 Release** 拉取
- * `gopeed-web-<版本>-windows-<架构>.zip`（无界面 web/服务端版），下载 → 校验 → 交给
- * [GopeedEngine.installFromArchive] 解包导入。
+ * Gopeed 内核的云端获取：从 **Gopeed 官方 Release** 拉取 `gopeed-web-<版本>-<os>-<架构>.zip`
+ * （无界面 web/服务端版；Linux 用 linux-amd64），下载 → 校验 → 交给 [GopeedEngine.installFromArchive] 解包导入。
  *
- * 与上游 Android 版的差别：上游从私有内核仓库取 4 个 ABI 的 AAR；桌面直接取官方 Windows 包，
- * 架构按 `os.arch` 映射（amd64 / arm64），官方包名后缀与之一一对应。
+ * 与上游 Android 版的差别：上游从私有内核仓库取 4 个 ABI 的 AAR；桌面直接取官方包，
+ * 操作系统 / 架构按 `os.name`、`os.arch` 映射（windows|linux + amd64|arm64），官方包名后缀与之对应。
  *
  * 下载走项目既有的 [HttpClients.downloadClient]（跟随代理设置）；镜像前缀沿用「GitHub 下载镜像」
  * 设置（未配置时用 [UpdateChecker.MIRROR_PREFIX]），镜像失败自动回退直连。
@@ -35,9 +34,25 @@ object GopeedKernelProvisioner {
     private const val TAG = "GopeedKernel"
     private const val RELEASES_LATEST_URL = "https://api.github.com/repos/GopeedLab/gopeed/releases/latest"
 
-    /** 官方包名前缀/后缀：`gopeed-web-v1.9.3-windows-amd64.zip` */
+    /** 官方包名前缀/后缀：`gopeed-web-v1.9.3-windows-amd64.zip` / `gopeed-web-v2.0.0-linux-amd64.zip` */
     private const val ASSET_PREFIX = "gopeed-web-"
-    private const val ASSET_ARCH_SUFFIX = ".zip"
+    private const val ASSET_SUFFIX = ".zip"
+
+    /** 操作系统标识（与 Gopeed 官方资产命名一致） */
+    internal fun osSuffix(): String = if (com.yunx.app.platform.Platform.isWindows) "windows" else "linux"
+
+    /** 本机架构标识 */
+    internal fun archSuffix(): String {
+        val arch = System.getProperty("os.arch").orEmpty().lowercase()
+        return when {
+            arch.contains("aarch64") || arch.contains("arm64") -> "arm64"
+            else -> "amd64"
+        }
+    }
+
+    /** 期望的官方资产名（版本号保留 tag 原样，如 `v2.0.0`） */
+    internal fun assetName(versionTag: String): String =
+        "$ASSET_PREFIX$versionTag-${osSuffix()}-${archSuffix()}$ASSET_SUFFIX"
 
     /** 内核包并行下载连接数（Range 分片并发）；服务器不支持 Range 时自动回退单连接流式下载 */
     private const val KERNEL_CONNECTIONS = 32
@@ -80,15 +95,6 @@ object GopeedKernelProvisioner {
         val digest: String
     )
 
-    /** 本机对应的官方包架构后缀：x86_64 → amd64，aarch64 → arm64 */
-    private fun archSuffix(): String {
-        val arch = System.getProperty("os.arch").orEmpty().lowercase()
-        return when {
-            arch.contains("aarch64") || arch.contains("arm64") -> "arm64"
-            else -> "amd64"
-        }
-    }
-
     /**
      * 查询官方最新 Release，拼出本机可用的内核计划。
      * @param mirrorPrefix 调用方指定的镜像前缀；null/空走 GitHubMirror 自动选最快（或用户固定）
@@ -98,12 +104,12 @@ object GopeedKernelProvisioner {
         val json = fetchLatestJson()
         val tag = json.optString("tag_name")
         if (tag.isBlank()) throw IllegalStateException("官方 Release 缺少版本号")
-        val wanted = "$ASSET_PREFIX$tag-windows-${archSuffix()}$ASSET_ARCH_SUFFIX"
+        val wanted = assetName(tag)
         val asset = json.optJSONArray("assets")?.let { arr ->
             (0 until arr.length())
                 .mapNotNull { arr.optJSONObject(it) }
                 .firstOrNull { it.optString("name").equals(wanted, ignoreCase = true) }
-        } ?: throw IllegalStateException("官方 Release（$tag）里没有 Windows 内核包 $wanted")
+        } ?: throw IllegalStateException("官方 Release（$tag）里没有当前平台的内核包 $wanted")
         val direct = asset.optString("browser_download_url")
         if (direct.isBlank()) throw IllegalStateException("内核包缺少下载地址")
         Plan(

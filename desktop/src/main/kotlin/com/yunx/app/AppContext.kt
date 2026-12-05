@@ -1,6 +1,8 @@
 package com.yunx.app
 
 import com.yunx.app.data.storage.StorageMigrator
+import com.yunx.app.platform.Platform
+import com.yunx.app.platform.XdgDirs
 import com.yunx.app.util.Log
 import java.io.File
 import java.util.prefs.Preferences
@@ -10,22 +12,34 @@ import java.util.prefs.Preferences
  * 数据/缓存/临时目录、以及非设置类的杂项偏好（onboarding、忽略版本、迅雷设备指纹）。
  *
  * 目录分三层（自 2026-10-11 起后两层可在「设置 → 储存目录」里改，改完需重启生效）：
- * 1. [dataDir] 数据根目录：默认 `<用户目录>/.yunx-desktop`，可用环境变量 `YUNX_DESKTOP_DATA_DIR` 覆盖；
+ * 1. [dataDir] 数据根目录：Linux 默认 `$XDG_DATA_HOME/yunx-desktop`（`~/.local/share/yunx-desktop`），
+ *    Windows 默认 `<用户目录>/.yunx-desktop`；可用环境变量 `YUNX_DESKTOP_DATA_DIR` 覆盖；
  *    日志（[filesDir]）与诊断日志目录跟随它，**不可在应用内更改**。
  * 2. [dbDir] 数据库目录：默认＝[dataDir]，放 `yunx.db` 与 `credential.key`（两者必须同处一地）。
- * 3. [cacheDir] 缓存根目录：默认＝`<dataDir>/cache`，放下载分片、合并临时文件、JCEF 浏览器数据。
+ * 3. [cacheDir] 缓存根目录：Linux 默认 `$XDG_CACHE_HOME/yunx-desktop`（`~/.cache/yunx-desktop`），
+ *    Windows 默认 `<dataDir>/cache`，放下载分片、合并临时文件、JCEF 浏览器数据。
  *
  * ★ 目录配置存在 [settingsPrefs]（java.util.prefs，与数据目录无关）——否则「把数据目录搬走」之后
  *   就再也读不到「该去哪找数据」了。启动时只读一次，因此改动天然是「重启后生效」。
  */
 object AppContext {
 
-    /** 应用数据根目录：默认 <用户目录>/.yunx-desktop；可用环境变量 YUNX_DESKTOP_DATA_DIR 覆盖（测试/沙箱环境用） */
-    val dataDir: File = System.getenv("YUNX_DESKTOP_DATA_DIR")?.let { File(it) }
-        ?: File(System.getProperty("user.home"), ".yunx-desktop")
+    /** 应用目录名（XDG 下的 `~/.local/share/yunx-desktop` 等，与 RPM 包名一致） */
+    private const val APP_DIR_NAME = "yunx-desktop"
 
-    /** 旧版数据根目录（.yunx-pc）：首次启动时整体迁移到新目录 */
-    private val legacyDataDir: File = File(System.getProperty("user.home"), ".yunx-pc")
+    /**
+     * 应用数据根目录：Linux 默认 `$XDG_DATA_HOME/yunx-desktop`（规范回退 `~/.local/share/yunx-desktop`），
+     * Windows 默认 `<用户目录>/.yunx-desktop`；可用环境变量 YUNX_DESKTOP_DATA_DIR 覆盖（测试/沙箱环境用）。
+     */
+    val dataDir: File = System.getenv("YUNX_DESKTOP_DATA_DIR")?.let { File(it) }
+        ?: if (Platform.isLinux) XdgDirs.dataDir(APP_DIR_NAME)
+        else File(System.getProperty("user.home"), ".yunx-desktop")
+
+    /** 旧版数据根目录（.yunx-pc，以及 Linux 上一版使用的 ~/.yunx-desktop）：首次启动时整体迁移到新目录 */
+    private val legacyDataDirs: List<File> = buildList {
+        add(File(System.getProperty("user.home"), ".yunx-pc"))
+        if (Platform.isLinux) add(File(System.getProperty("user.home"), ".yunx-desktop"))
+    }
 
     // ---------- 杂项偏好（必须在下面解析目录之前声明：Kotlin 单例按声明顺序初始化）----------
 
@@ -52,8 +66,11 @@ object AppContext {
     /** 数据库目录（`yunx.db` + `credential.key`）：默认 [dataDir]，可改为 <应用根>/data 或自定义 */
     val dbDir: File = resolveConfiguredDir(KEY_DB_DIR, dataDir)
 
-    /** 缓存根目录（下载分片 / 合并临时文件 / JCEF 浏览器数据）：默认 `<dataDir>/cache` */
-    val cacheDir: File = resolveConfiguredDir(KEY_CACHE_DIR, File(dataDir, "cache"))
+    /** 缓存根目录（下载分片 / 合并临时文件 / JCEF 浏览器数据）：Linux 默认 XDG_CACHE_HOME，Windows 默认 `<dataDir>/cache` */
+    val defaultCacheDir: File = if (Platform.isLinux) XdgDirs.cacheDir(APP_DIR_NAME) else File(dataDir, "cache")
+
+    /** 缓存根目录（可被「设置 → 储存目录」覆盖） */
+    val cacheDir: File = resolveConfiguredDir(KEY_CACHE_DIR, defaultCacheDir)
 
     /** 下载分片目录（原 externalCacheDir/download_tmp） */
     val downloadTmpDir: File = File(cacheDir, "download_tmp")
@@ -85,21 +102,22 @@ object AppContext {
     fun appCacheDirPreset(): File = File(appRootDir, "data/cache")
 
     /**
-     * 旧数据目录迁移：<用户目录>/.yunx-pc → .yunx-desktop。
+     * 旧数据目录迁移：`~/.yunx-pc`（上游旧名）以及 Linux 上一版的 `~/.yunx-desktop` → XDG 数据目录。
      * 仅在新目录不存在、且未用环境变量覆盖时执行；整体改名（不复制，下载分片可能很大），
-     * 改名失败则退回使用新建的空目录（登录态与任务需重新登录/重新添加）。
+     * 改名失败则用新建的空目录继续（登录态与任务需重新登录/重新添加，日志会提示旧目录位置）。
      */
     private fun migrateLegacyDataDir() {
         if (System.getenv("YUNX_DESKTOP_DATA_DIR") != null) return
-        if (dataDir.exists() || !legacyDataDir.exists()) return
-        if (!legacyDataDir.renameTo(dataDir)) {
-            Log.w("YunX-DataDir", "旧数据目录迁移失败：${legacyDataDir.absolutePath}")
+        if (dataDir.exists()) return
+        val candidate = legacyDataDirs.firstOrNull { it.isDirectory && sameDir(it, dataDir).not() } ?: return
+        if (!candidate.renameTo(dataDir)) {
+            Log.w("YunX-DataDir", "旧数据目录迁移失败（继续使用新目录）：${candidate.absolutePath}")
             return
         }
         // 日志文件一并改名，避免迁移后旧日志成为游离文件
         File(filesDir, "yunx-pc.log").takeIf { it.exists() }
             ?.renameTo(File(filesDir, "yunx-desktop.log"))
-        Log.i("YunX-DataDir", "已迁移数据目录：${legacyDataDir.name} -> ${dataDir.name}")
+        Log.i("YunX-DataDir", "已迁移数据目录：${candidate.absolutePath} -> ${dataDir.absolutePath}")
     }
 
     /**

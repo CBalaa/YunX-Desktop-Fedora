@@ -63,7 +63,8 @@ object GopeedEngine {
 
     private const val TAG = "GopeedEngine"
     private const val DIR_NAME = "gopeed"
-    private const val EXE_NAME = "gopeed.exe"
+    /** 内核可执行文件名：Windows 带 .exe；Linux 无后缀（官方 linux-amd64 包内为 `gopeed`） */
+    private val exeName: String get() = if (com.yunx.app.platform.Platform.isWindows) "gopeed.exe" else "gopeed"
     private const val BIN_DIR_NAME = "bin"
 
     /** 引擎 HTTP 协议的默认 UA（与 gopeed 自带默认一致）：任务未自带 UA 时使用，避免空 UA 被 CDN 限速 */
@@ -118,7 +119,7 @@ object GopeedEngine {
     private val settings: SettingsRepository by lazy { SettingsRepository() }
 
     /** 内核可执行文件 */
-    fun exeFile(): File = File(File(engineDir(), BIN_DIR_NAME), EXE_NAME)
+    fun exeFile(): File = File(File(engineDir(), BIN_DIR_NAME), exeName)
 
     /** 引擎存储目录（bolt 数据库） */
     private fun storageDir(): File = File(engineDir(), "storage")
@@ -145,8 +146,8 @@ object GopeedEngine {
 
     /**
      * 从内核压缩包 / 可执行文件导入内核，支持：
-     * - `.zip`（官方 `gopeed-web-<ver>-windows-amd64.zip`）：在包内按名找 `gopeed.exe`（任意层级）；
-     * - `.exe`：直接作为内核拷入。
+     * - `.zip`（官方 `gopeed-web-<ver>-<os>-<arch>.zip`）：在包内按名找内核可执行文件（任意层级）；
+     * - 可执行文件：直接作为内核拷入（Linux 下会补上可执行权限）。
      * 导入前会先停掉正在运行的引擎（否则 exe 被占用、写入失败）。
      * @return 安装后的内核文件
      */
@@ -164,7 +165,7 @@ object GopeedEngine {
                 var entry = zip.nextEntry
                 while (entry != null) {
                     val entryName = entry.name.replace('\\', '/')
-                    if (!entry.isDirectory && entryName.substringAfterLast('/').equals(EXE_NAME, ignoreCase = true)) {
+                    if (!entry.isDirectory && entryName.substringAfterLast('/').equals(exeName, ignoreCase = true)) {
                         target.outputStream().buffered().use { out -> zip.copyTo(out) }
                         found = true
                         break
@@ -173,11 +174,14 @@ object GopeedEngine {
                 }
             }
             if (!found) {
-                throw IllegalStateException("压缩包里没有找到 $EXE_NAME（请使用 Gopeed 官方 windows-amd64 包）")
+                throw IllegalStateException("压缩包里没有找到 $exeName（请使用 Gopeed 官方对应平台的 web 内核包）")
             }
         } else {
             archive.copyTo(target, overwrite = true)
         }
+        // Linux 上解包出来的文件没有可执行位（zip 不保留 Unix 权限），必须补上
+        if (!com.yunx.app.platform.Platform.isWindows) runCatching { target.setExecutable(true, false) }
+            .onFailure { Log.w(TAG, "设置内核可执行权限失败：${it.message}") }
         lastError = null
         _state.value = State.INSTALLED
         Log.i(TAG, "内核已导入：${target.absolutePath}（${kernelSize()} 字节）")

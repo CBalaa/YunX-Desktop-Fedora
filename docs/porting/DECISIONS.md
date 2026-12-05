@@ -80,3 +80,27 @@
 - 同时把 `DbEncryptionLevel.STRICT`（DPAPI）标记为仅 Windows 可用，Linux 设置页自动禁用该档，切换入口给出明确原因（不伪造成功）；Linux 的 Secret Service 方案在 Phase 2.4 落地，届时会新增对应档位/实现。
 - 风险：Windows 与 Linux 的"普通"档指纹不同，跨系统拷贝数据目录后旧密文解不开——按 ADR-008 预期行为，提示用户重新登录；已在 KNOWN_ISSUES 记录。
 - 状态：已采纳并实施（Phase 1，单测 `MachineIdentityTest` 覆盖稳定性）。
+## ADR-016 Linux 目录布局改用 XDG Base Directory
+- 背景：上游 Windows 版把数据放在 `<用户目录>/.yunx-desktop`，偏好放 java.util.prefs（Linux 上默认 `~/.java/.userPrefs`）；plan §2.2 要求 Linux 遵循 XDG 规范。
+- 决定：Linux 下数据=`$XDG_DATA_HOME/yunx-desktop`（回退 `~/.local/share/yunx-desktop`）、缓存=`$XDG_CACHE_HOME/yunx-desktop`（回退 `~/.cache/yunx-desktop`）、偏好=`$XDG_CONFIG_HOME/yunx-desktop/prefs`（通过 `java.util.prefs.userRoot` 在启动最早处设置）、单实例锁/socket=`$XDG_RUNTIME_DIR`。环境变量为空串按未设置处理。Windows 路径与注册表偏好保持不变。
+- 迁移：全新目录不存在时，按顺序尝试整体改名 `~/.yunx-pc`、Linux 上一版 `~/.yunx-desktop`；改名失败保留新目录并记录旧路径（不复制大文件、不删除旧数据）。
+- 风险：`YUNX_DESKTOP_DATA_DIR` 环境变量仍可覆盖数据目录（测试/沙箱用途）优先于 XDG。
+- 状态：已采纳并实施（Phase 2.2，`platform/XdgDirs.kt` + `AppContext`）。
+
+## ADR-017 Linux 单实例唤醒使用本地 socket
+- 背景：上游 Windows 用 named mutex + `FindWindow`/`SetForegroundWindow` 唤醒已有窗口；Linux 无对应 API，且 plan §2.5 明确要求文件锁 + 本地 socket。
+- 决定：锁文件放 `$XDG_RUNTIME_DIR/yunx-desktop.lock`（`FileChannel.tryLock`，进程退出由 OS 释放；runtime 目录不可用时回退数据目录）；第一个实例在 `$XDG_RUNTIME_DIR/yunx-desktop.sock`（`UnixDomainSocketAddress`）监听，第二个实例连上发送 `activate`，第一个实例经 `WindowActivation` → Swing EDT → Compose 状态还原并置前主窗口。残留 socket 在持锁成功后清理，退出时删除。
+## ADR-018 Linux「较为严格」档改用 Secret Service
+- 背景：上游 STRICT 档用 Windows DPAPI 包裹主密钥；Linux 无 DPAPI。plan/ADR-008 要求优先 Secret Service，不可用时回退本机派生密钥并明确提示。
+- 决定：STRICT 档语义改为"密钥交给系统保护"：Windows 仍是 `dpapi:v1`（DPAPI 密文）；Linux 用 `ss:v1:<条目 id>`，把主密钥 base64 存进 `org.freedesktop.secrets`（attribute `service=yunx-desktop, key=db-master-key, id=<uuid>`），密钥文件只留条目引用，不出现明文密钥。实现通过 `secret-tool` CLI + `gdbus` 探测覆盖率（Fedora 默认安装，无新增 JVM 依赖）；探测不到提供者时 `isSupported=false`，设置页禁用该档并给出原因（不伪造"已保护"）。
+- 迁移：Windows 的 `dpapi:v1` 文件在 Linux 上解包时给出明确错误（需重新登录），不静默换钥；从 STRICT 切出时清理旧密钥环条目。
+- 风险：密钥环被清空/切换登录会话后需重新登录（已在设置页警示）；容器/Xvfb 环境无密钥环，该档不可选属于预期。
+- 状态：已采纳并实施（Phase 2.4）。
+- 失败处理：锁不可用时放行（宁可不保护也不能起不来，与上游一致）；socket 连接最多重试 10 秒（首个实例可能仍在启动）。Windows 行为完全保留。
+- 状态：已采纳并实施（Phase 2.5）。
+## ADR-019 Linux 外部二进制来源：系统包 / 官方 Linux 资产
+- 背景：上游把 ffmpeg/ffplay 与 Gopeed 内核作为 Windows 二进制内嵌或按 Windows 资产名下载；Linux 移植不能继续下载 Windows 构建。
+- 决定：ffmpeg/ffprobe/ffplay 一律使用系统包（Fedora `ffmpeg-free`，可选 rpmfusion `ffmpeg`），按「应用私有目录 → PATH → 常见目录」探测；缺失时相关能力显式降级（合轨回退纯 Java、在线预览提示安装）。下载引擎的「FFmpeg 下载」入口在 Linux 上禁用并提示用发行版包管理器。Gopeed 内核改用官方 `gopeed-web-<ver>-linux-amd64.zip`，解包后补可执行位。
+- 理由：避免随包分发 50–90MB Windows 二进制、避免许可与供应链问题；与 distro 打包惯例一致（plan §3.3/§3.4）。
+- 风险：用户未装 ffmpeg 时预览/合轨能力下降（有显式提示与纯 Java 兜底，不静默失败）。
+- 状态：已采纳并实施（Phase 3.3/3.4，单测 T-013/T-014 验证）。
