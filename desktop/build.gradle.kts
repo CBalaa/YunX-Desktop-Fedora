@@ -6,6 +6,32 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// ============================================================================================
+// 平台识别（构建期）
+// --------------------------------------------------------------------------------------------
+// 上游只发布 Windows 版本；Linux 移植版需要按操作系统/架构选择不同的依赖坐标、任务与打包格式。
+// 支持矩阵：windows-x86_64 / linux-x86_64；其余组合（linux-aarch64、macOS 等）在配置期显式报错，
+// 避免"静默构建出一个跑不起来的包"。运行期平台判断见 com.yunx.app.platform.Platform。
+// ============================================================================================
+val buildOsName: String = System.getProperty("os.name").lowercase()
+val buildOsArch: String = System.getProperty("os.arch").lowercase()
+val isWindowsBuild: Boolean = buildOsName.contains("win")
+val isLinuxBuild: Boolean = buildOsName.contains("linux")
+val buildPlatform: String = when {
+    isWindowsBuild && buildOsArch in setOf("amd64", "x86_64") -> "windows-x86_64"
+    isLinuxBuild && buildOsArch in setOf("amd64", "x86_64") -> "linux-x86_64"
+    else -> "unsupported-platform"
+}
+require(buildPlatform != "unsupported-platform") {
+    "不支持的构建平台：os.name='$buildOsName' os.arch='$buildOsArch'；" +
+        "YunX-Desktop 当前只支持 windows-x86_64 与 linux-x86_64 构建（详见 docs/porting/COMPATIBILITY.md）"
+}
+// JavaFX 原生包 classifier（win / linux，版本严格跟随 jvmToolchain(17)）
+val jfxClassifier: String = if (isWindowsBuild) "win" else "linux"
+// JCEF 原生包：与 Windows 完全同版本，仅换平台 artifact（Linux 移植版新增）
+val jcefNativesVersion = "jcef-1770317+cef-132.3.1+g144febe+chromium-132.0.6834.83"
+val jcefNativesArtifact = if (isWindowsBuild) "jcef-natives-windows-amd64" else "jcef-natives-linux-amd64"
+
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
@@ -26,21 +52,26 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
 
     // Room -> 纯 JDBC SQLite
-    // ★ 用裁剪后的本地 jar：官方包 13.6 MB，含六个平台的原生库，本项目只跑 Windows。
+    // ★ Windows 用裁剪后的本地 jar：官方包 13.6 MB，含六个平台的原生库，上游只跑 Windows，
     //   只保留 org/sqlite/native/Windows（x86/x86_64/arm/arm64），其余代码与 META-INF 原样保留。
-    implementation(files("libs/sqlite-jdbc-3.47.1.0-win.jar"))
+    // ★ Linux 用 Maven Central 官方跨平台包（内含 linux-x86_64 原生库），版本与裁剪包严格一致（3.47.1.0）。
+    if (isWindowsBuild) {
+        implementation(files("libs/sqlite-jdbc-3.47.1.0-win.jar"))
+    } else {
+        implementation("org.xerial:sqlite-jdbc:3.47.1.0")
+    }
     // Android 内置 org.json 的 JVM 等价物
     implementation("org.json:json:20240303")
     // 主题种子色（material-color-utilities 无公开仓库坐标；从 material 1.14.0 AAR 解包 classes.jar 本地引入）
     implementation(files("libs/material-color-utilities-1.0.0.jar"))
 
     // JavaFX MediaView 播放器（M6）：JFXPanel 经 SwingPanel 嵌入 Compose。
-    // 版本跟随 jvmToolchain(17)；发布目标只有 Windows，直接用 :win classifier（jar 内含原生库，
+    // 版本跟随 jvmToolchain(17)；classifier 按构建平台选择（win / linux，jar 内含原生库，
     // 首次运行由 JavaFX 自动解到用户目录缓存，jpackage 无需额外处理）
-    implementation("org.openjfx:javafx-base:17.0.13:win")
-    implementation("org.openjfx:javafx-graphics:17.0.13:win")
-    implementation("org.openjfx:javafx-media:17.0.13:win")
-    implementation("org.openjfx:javafx-swing:17.0.13:win")
+    implementation("org.openjfx:javafx-base:17.0.13:$jfxClassifier")
+    implementation("org.openjfx:javafx-graphics:17.0.13:$jfxClassifier")
+    implementation("org.openjfx:javafx-media:17.0.13:$jfxClassifier")
+    implementation("org.openjfx:javafx-swing:17.0.13:$jfxClassifier")
 
     // GFM Markdown 渲染（README / 更新说明）。注意：必须停留在 0.33.x ——
     // 0.34.0 起改用 Compose 1.8+ 的 BasicText 签名（含 TextAutoSize），与项目锁定的
@@ -71,7 +102,7 @@ dependencies {
     //   发布包不随带这个 120MB 的 jar，改由打包脚本用 JcefNativesPacker 重打成
     //   app\jcef-natives.tar.gz（裁剪语言包），首次使用时由 JcefNativesInstaller 解开。
     //   见 portable-package.ps1 [2c/5] 与 ui/jcef/JcefNativesInstaller.kt。
-    implementation("me.friwi:jcef-natives-windows-amd64:jcef-1770317+cef-132.3.1+g144febe+chromium-132.0.6834.83")
+    implementation("me.friwi:$jcefNativesArtifact:$jcefNativesVersion")
 
     // tar.gz 读写：CEF 原生库发布包（打包期重打成 gzip，运行期自解包）
     // jcefmaven 已传递引入 commons-compress，这里显式声明版本以保证稳定
@@ -131,9 +162,12 @@ kotlin.sourceSets["main"].kotlin.srcDir(generateAppVersion)
 // picker\PositionPicker.cs 由 run.ps1 / portable-package.ps1 用 csc 编到仓库根 build\ 下，
 // 这里把它作为资源塞进 jar 的 yunx\ 前缀；运行期由 util/PositionPicker.kt 释放到 %TEMP% 再执行，
 // 因此发布包目录里不再出现这个原生 exe。（文件不存在时 from() 会静默跳过）
-tasks.named<ProcessResources>("processResources") {
-    val pickerExe = rootProject.layout.projectDirectory.file("build/YunX-PositionPicker.exe")
-    from(pickerExe) { into("yunx") }
+// Linux 移植版：遮罩选位器是 WinForms EXE，Linux 由 compositor/portal 侧交互替代，资源不打包。
+if (isWindowsBuild) {
+    tasks.named<ProcessResources>("processResources") {
+        val pickerExe = rootProject.layout.projectDirectory.file("build/YunX-PositionPicker.exe")
+        from(pickerExe) { into("yunx") }
+    }
 }
 
 tasks.withType<Test> {
@@ -169,6 +203,7 @@ tasks.register<JavaExec>("testInProcess") {
         "com.yunx.app.data.db.SecureAccountDaosTest",
         "com.yunx.app.data.storage.StorageMigratorTest",
         "com.yunx.app.data.security.DbKeyStoreTest",
+        "com.yunx.app.platform.MachineIdentityTest",
         "com.yunx.app.ui.login.XunleiVerificationPolicyTest",
         "com.yunx.app.data.network.XunleiWebCredentialTest",
         "com.yunx.app.util.LogRedactorTest",
@@ -203,6 +238,10 @@ fun findMsvcVcvars(): File? {
 }
 
 val compileDarkMode by tasks.registering(Exec::class) {
+    // Linux 移植版不加载该 DLL（窗口装饰/主题走 Compose + 桌面环境），任务保持注册但禁用：
+    // 既不影响 Windows 构建，也保证 Linux 上不会触发 MSVC/MinGW 编译。
+    enabled = isWindowsBuild
+    onlyIf("Windows 构建才编译 darkmode.dll") { isWindowsBuild }
     val vcvars = findMsvcVcvars()
     inputs.file(darkModeSrc)
     outputs.file(darkModeOut)
@@ -228,17 +267,22 @@ val compileDarkMode by tasks.registering(Exec::class) {
 }
 
 // 开发运行（:desktop:run）时把 DLL 目录并入 java.library.path，并保留 JDK bin（jawt 等原生库）
-tasks.withType<JavaExec> {
-    dependsOn(compileDarkMode)
-    val jvmBin = File(System.getProperty("java.home"), "bin").absolutePath
-    systemProperty("java.library.path", "${nativeOutDir.absolutePath};$jvmBin")
+// Linux 上不覆盖 java.library.path：保持 JVM 默认搜索路径（/usr/lib64、/lib64 等），
+// 否则会影响 JCEF/JavaFX/SQLite 原生库的正常解析。
+if (isWindowsBuild) {
+    tasks.withType<JavaExec> {
+        dependsOn(compileDarkMode)
+        val jvmBin = File(System.getProperty("java.home"), "bin").absolutePath
+        systemProperty("java.library.path", "${nativeOutDir.absolutePath}${File.pathSeparator}$jvmBin")
+    }
 }
 
 // 收集运行时依赖 jar 路径（供便携版 app-image 打包）
 tasks.register("printRuntimeClasspath") {
     doLast {
+        // 平台无关的分隔符（Windows ';' / Linux ':'）
         val cp = configurations.runtimeClasspath.get().files
-            .joinToString(";") { it.absolutePath }
+            .joinToString(File.pathSeparator) { it.absolutePath }
         println("RUNTIME_CP=$cp")
     }
 }
@@ -261,19 +305,32 @@ compose.desktop {
     application {
         mainClass = "com.yunx.app.MainKt"
         nativeDistributions {
-            targetFormats(TargetFormat.Exe)
+            // Windows 保持 .exe 安装包；Linux 首版产出 jpackage app-image（tar.gz/RPM 由 scripts/package-linux.sh 封装），
+            // 同时保留 Deb 目标以便将来接入 Debian 系发行版（不参与 Fedora 发布流程）。
+            targetFormats(
+                if (isWindowsBuild) TargetFormat.Exe else TargetFormat.Deb
+            )
             // sqlite-jdbc 通过反射加载 java.sql.Driver，jlink 自动检测不到，必须显式声明；
             // jdk.httpserver 是视频预览的本地回环代理（com.sun.net.httpserver），
             // jdk.unsupported.desktop 是 JavaFX 与 Swing 互操作（JFXPanel 里的 jdk.swing.interop）——
             // 两者 jdeps 都探测不到，漏了它们安装包里的预览会一律失败（无法预览 / 播放器初始化失败）
             modules("java.sql", "java.naming", "jdk.httpserver", "jdk.unsupported.desktop")
-            // 每用户安装（%LOCALAPPDATA%\Programs），无需管理员权限
-            windows {
-                perUserInstall = true
+            if (isWindowsBuild) {
+                // 每用户安装（%LOCALAPPDATA%\Programs），无需管理员权限
+                windows {
+                    perUserInstall = true
+                }
             }
-            packageName = "YunX-Desktop"
+            // Linux 的 jpackage 包名必须是小写 Debian/RPM 合法名；Windows 保持上游原名
+            packageName = if (isWindowsBuild) "YunX-Desktop" else "yunx-desktop"
             packageVersion = appVersion
             // 注意：jpackage 参数文件解析不支持非 ASCII 描述（本机报 "Input length = 1"），描述保持纯英文
+            if (isLinuxBuild) {
+                linux {
+                    // appCategory 用于 jpackage Deb/RPM 元数据；实际发版走自建 RPM spec（packaging/）
+                    appCategory = "Utility"
+                }
+            }
             description = "YunX-Desktop - netdisk share-link parser and high-speed downloader (desktop port of YunX for Android)"
             vendor = "YunX-Desktop"
             copyright = "Copyright (C) 2026 tidain"

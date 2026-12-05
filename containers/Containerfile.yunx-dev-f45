@@ -1,0 +1,57 @@
+# YunX-Linux 开发/构建镜像（Fedora 45, x86_64）
+# 用途: Linux 移植的官方编译、单元测试、打包、Xvfb 图形验证环境。
+# 构建: scripts/build-image.sh
+#       （等价 podman build --security-opt seccomp=unconfined -t yunx-dev-f45:latest \
+#         -f containers/Containerfile.yunx-dev-f45 containers/；seccomp 原因见 ADR-014）
+# 说明: 用户在宿主机上通过 podman 提供 Fedora 环境（宿主本身是 Ubuntu，无图形会话）。
+FROM registry.fedoraproject.org/fedora:45
+
+LABEL org.opencontainers.image.title="YunX-Linux dev (Fedora 45)" \
+      org.opencontainers.image.description="Fedora 45 x86_64 toolchain for YunX-Desktop Linux port" \
+      org.opencontainers.image.licenses="AGPL-3.0"
+
+ENV LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    JAVA_HOME=/opt/jdk17 \
+    PATH=/opt/jdk17/bin:/usr/local/bin:/usr/bin:/bin
+
+# 基础工具 + rpm 打包 + 图形/音频运行时库 + Xvfb/dbus 测试设施 + ffmpeg
+# 注意: Fedora 45 用 dnf5；已随基础镜像存在的包（tar/gzip/xz/findutils/shadow-utils/util-linux）
+#       不再列出，避免"already installed"进入事务。xorg-x11-utils/xorg-x11-apps 在 F45 已拆散，
+#       改按需安装 xdpyinfo/xwd/xdotool/xrandr。
+RUN dnf -y install --setopt=install_weak_deps=True \
+      curl git unzip which procps-ng file diffutils less \
+      rpm-build rpmdevtools rpmlint \
+      gtk3 gdk-pixbuf2 pango fontconfig freetype \
+      google-noto-sans-fonts google-noto-sans-cjk-fonts google-noto-color-emoji-fonts \
+      mesa-dri-drivers mesa-libGL mesa-libEGL libglvnd libglvnd-egl \
+      libX11 libXext libXrender libXi libXrandr libXtst libXcursor libXfixes \
+      libXcomposite libXdamage libXxf86vm libxkbcommon libxkbcommon-x11 libXScrnSaver libX11-xcb \
+      libwayland-client wayland-utils wayland-protocols-devel \
+      nss atk at-spi2-atk libdrm libgbm alsa-lib cups-libs expat \
+      gstreamer1-plugins-base gstreamer1-plugins-good \
+      dbus-daemon dbus-tools dbus-x11 \
+      xdg-desktop-portal xdg-desktop-portal-gtk libsecret \
+      xorg-x11-server-Xvfb xorg-x11-server-Xwayland xdpyinfo xwd xdotool xrandr \
+      ImageMagick tesseract \
+      ffmpeg-free \
+      patchelf desktop-file-utils appstream-compose \
+      zip \
+    && dnf -y clean all \
+    && rm -rf /var/cache/dnf /var/cache/libdnf5
+
+# Temurin JDK 17 (Fedora 45 官方仓库只提供 JDK 25；上游工具链固定 JDK 17，故从 Adoptium 获取)
+ARG TEMURIN_URL="https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse"
+RUN mkdir -p /opt/jdk17 \
+    && curl -fsSL --retry 3 --retry-delay 5 -o /tmp/jdk17.tar.gz "${TEMURIN_URL}" \
+    && tar -xzf /tmp/jdk17.tar.gz -C /opt/jdk17 --strip-components=1 \
+    && rm -f /tmp/jdk17.tar.gz \
+    && java -version 2>&1 | head -3 \
+    && javac -version
+
+# 非 root 开发用户（容器内 uid 1001 == 宿主普通用户，配合 --userns=keep-id 使用，避免以 root 运行 GUI/JCEF）
+RUN useradd -m -u 1001 -g 0 -s /bin/bash yunx 2>/dev/null || true \
+    && mkdir -p /workdir && chown -R 1001:0 /workdir /home/yunx
+
+WORKDIR /workdir
+CMD ["/bin/bash"]

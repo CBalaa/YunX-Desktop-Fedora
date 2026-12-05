@@ -36,7 +36,12 @@ fun main(args: Array<String>) {
     // 实测数据（125% DPI）：SOFTWARE 每帧 CPU 光栅化约 130 万像素，设置/下载页持续交互只有
     // ~10 FPS 且 UI 线程饱和；DIRECT3D 动画流畅但文字灰度发虚且 hinting 调节无效；
     // OPENGL（ANGLE）两者兼顾。如需其他后端可设 YUNXPC_RENDER_API=SOFTWARE / DIRECT3D。
-    val osName = System.getProperty("os.name", "").lowercase()
+    // 平台判定收敛到 Platform（移植版新增；Windows/linux-x86_64 之外的平台构建期即被拒绝）
+    val isWindows = com.yunx.app.platform.Platform.isWindows
+    com.yunx.app.util.Log.i(
+        "YunX-Platform",
+        "启动平台：${com.yunx.app.platform.Platform.describe()}，数据目录=${AppContext.dataDir.absolutePath}"
+    )
 
     // 桌面上下文初始化（数据目录等）
     AppContext.init()
@@ -70,9 +75,12 @@ fun main(args: Array<String>) {
     //   但一个文字都不渲染」，这类设备由 [RenderApiChooser] 自动退到 SOFTWARE。
     //   必须在创建任何窗口 / Skiko 初始化之前设置；环境变量 YUNXPC_RENDER_API 优先级更高。
     var softwareRendering = false
-    if (osName.contains("win")) {
-        val renderApi = System.getenv("YUNXPC_RENDER_API")?.takeIf { it.isNotBlank() }
-            ?: RenderApiChooser.chooseWindows()
+    // Windows：保持上游行为（按显卡能力自动选 OPENGL / SOFTWARE）。
+    // Linux：默认不覆盖，让 Skiko 用自己的默认后端（真实桌面为 OpenGL/EGL，XWayland 下可用）；
+    //        仅在显式设置 YUNXPC_RENDER_API 时覆盖 —— 容器/Xvfb 等无 GPU 环境用 SOFTWARE。
+    val envRenderApi = System.getenv("YUNXPC_RENDER_API")?.takeIf { it.isNotBlank() }
+    val renderApi = if (isWindows) envRenderApi ?: RenderApiChooser.chooseWindows() else envRenderApi
+    if (renderApi != null) {
         com.yunx.app.util.Log.i("YunX-Render", "渲染后端：$renderApi")
         System.setProperty("skiko.renderApi", renderApi)
         softwareRendering = renderApi.equals("SOFTWARE", true)
@@ -274,8 +282,12 @@ fun main(args: Array<String>) {
                     (window as? java.awt.Frame)?.let { WindowFx.scheduleFadeIn(it) }
                 }
             }
-            // 系统托盘：JNA 调 Win32 TrackPopupMenu（原生菜单，中文正常，暗色跟随系统）
+            // 系统托盘：Windows 走 JNA 调 Win32 TrackPopupMenu（原生菜单，中文正常，暗色跟随系统）。
+            // Linux：托盘/右键菜单在 Phase 5.5 换成 StatusNotifierItem + com.canonical.dbusmenu
+            //        （Niri/Noctalia 场景由宿主 SNI 提供），在此之前不安装 AWT 托盘，
+            //        避免 AWT SystemTray 在无托盘宿主时抛异常或出现半残图标。
             androidx.compose.runtime.LaunchedEffect(Unit) {
+                if (!isWindows) return@LaunchedEffect
                 TrayManager.loadTrayIcon()?.let { icon ->
                     TrayManager.install(
                         image = icon,

@@ -1,9 +1,9 @@
 package com.yunx.app.data.security
 
+import com.yunx.app.platform.MachineIdentity
+import com.yunx.app.platform.Platform
 import com.yunx.app.util.Log
-import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.Crypt32Util
-import com.sun.jna.platform.win32.WinReg
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -22,7 +22,7 @@ import javax.crypto.spec.SecretKeySpec
  * | --- | --- | --- | --- |
  * | [LOOSE] 宽松 | 明文 SQLite | AES-256-GCM | **明文**（现状，换机器/便携用这档） |
  * | [NORMAL] 普通（默认） | 明文 SQLite | AES-256-GCM | 用**本机派生密钥**包裹（绑定本机） |
- * | [STRICT] 较为严格 | 明文 SQLite | AES-256-GCM | 用 **Windows DPAPI** 包裹（绑定当前 Windows 用户） |
+ * | [STRICT] 较为严格 | 明文 SQLite | AES-256-GCM | 用 **Windows DPAPI** 包裹（绑定当前 Windows 用户；Linux 暂不支持，见 [isSupported]） |
  * | [STRICTEST] 严格 | 整体加密（SQLCipher） | 同上 | DPAPI —— **尚未支持**，见 [isSupported] |
  *
  * ★ 关键取舍：前三档保护的都是**密钥**，库里的凭证列本来就是 AES 密文，所以**切档只需重新包裹 32 字节密钥**，
@@ -34,8 +34,12 @@ enum class DbEncryptionLevel(val id: String, val label: String) {
     STRICT("strict", "较为严格"),
     STRICTEST("strictest", "严格");
 
-    /** 该档位在当前系统上是否可用（严格档需要 SQLCipher 原生库，暂未支持） */
-    val isSupported: Boolean get() = this != STRICTEST
+    /** 该档位在当前系统上是否可用：严格档需要 SQLCipher 原生库（未支持）；DPAPI 档仅 Windows 可用 */
+    val isSupported: Boolean get() = when (this) {
+        STRICTEST -> false
+        STRICT -> Platform.isWindows
+        else -> true
+    }
 
     /** 密钥是否绑定本机（换机器后凭证将无法解密，需重新登录） */
     val isMachineBound: Boolean get() = this == NORMAL || this == STRICT
@@ -186,9 +190,9 @@ object DbKeyStore {
     /**
      * 机器派生密钥：PBKDF2(机器指纹, salt)。
      *
-     * 指纹只用**开机即稳定、且不随账号改名而变**的三项：Windows MachineGuid（注册表，机器唯一）+ OS + 架构。
+     * 指纹只用**开机即稳定、且不随账号改名而变**的三项：本机机器标识 + OS + 架构。
+     * 机器标识由 [MachineIdentity] 提供：Windows=MachineGuid，Linux=/etc/machine-id（兜底见该类）。
      * ★ 刻意不掺用户名/计算机名：用户改一次计算机名就会解不开自己的凭证，代价远大于收益。
-     * 读不到 MachineGuid 时退回「主机名 + 用户名」（仍有绑定效果，但改名会失效，日志会记一条）。
      */
     private fun machineKey(salt: ByteArray): SecretKeySpec {
         val spec = PBEKeySpec(machineFingerprint().toCharArray(), salt, PBKDF2_ITERATIONS, 256)
@@ -201,7 +205,7 @@ object DbKeyStore {
      *
      * ★ 旧实现读不到 MachineGuid 就静默退回「主机名 + 用户名」——那会派生出一把**不同的**密钥，
      *   偶尔一次读取失败就会让解包报 AEADBadTag，被误判成「密钥彻底损坏」→ 换密钥 → 凭证全丢。
-     *   MachineGuid 在 Windows 上始终存在，读不到只可能是暂时性故障，因此宁可本次失败也不换指纹。
+     *   受支持系统上机器标识应始终可读，读不到只可能是暂时性故障，因此宁可本次失败也不换指纹。
      */
     class MachineFingerprintUnavailable(message: String) : IllegalStateException(message)
 
@@ -211,18 +215,14 @@ object DbKeyStore {
         append(System.getProperty("os.name").orEmpty()).append('|')
         append(System.getProperty("os.arch").orEmpty()).append('|')
         append(
-            machineGuid() ?: throw MachineFingerprintUnavailable(
-                "暂时读不到 MachineGuid，本次不做密钥解包（下次会重试）"
+            MachineIdentity.stableId() ?: throw MachineFingerprintUnavailable(
+                "暂时读不到本机机器标识（Windows=MachineGuid，Linux=/etc/machine-id），本次不做密钥解包（下次会重试）"
             )
         )
     }
 
-    /** Windows MachineGuid（HKLM\SOFTWARE\Microsoft\Cryptography），普通用户可读 */
-    private fun machineGuid(): String? = runCatching {
-        Advapi32Util.registryGetStringValue(
-            WinReg.HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Cryptography", "MachineGuid"
-        ).takeIf { it.isNotBlank() }
-    }.getOrNull()
+    /** 是否 Windows（DPAPI 仅在 Windows 上可用；判断收敛到 [Platform]） */
+    private fun isWindows(): Boolean = Platform.isWindows
 
     /** 较为严格档：Windows DPAPI（CryptProtectData，绑定当前登录用户） */
     private fun wrapDpapi(key: ByteArray): String {
@@ -237,6 +237,4 @@ object DbKeyStore {
         return Crypt32Util.cryptUnprotectData(blob)
     }
 
-    private fun isWindows(): Boolean =
-        System.getProperty("os.name").orEmpty().lowercase().contains("win")
 }

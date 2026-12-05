@@ -51,7 +51,13 @@ object DbEncryptionManager {
      * @return 实际的旧档位（新装/尚无密钥文件时为 null），供 UI 提示
      */
     fun switchTo(target: DbEncryptionLevel): Result<DbEncryptionLevel?> = runCatching {
-        require(target.isSupported) { "「${target.label}」档需要 SQLCipher 原生库，暂未支持" }
+        require(target.isSupported) {
+            when (target) {
+                DbEncryptionLevel.STRICT -> "「${target.label}」档依赖 Windows DPAPI，当前系统不支持"
+                DbEncryptionLevel.STRICTEST -> "「${target.label}」档需要 SQLCipher 原生库，暂未支持"
+                else -> "「${target.label}」档在当前系统不可用"
+            }
+        }
         val settings = SettingsRepository()
         val previous = DbEncryptionLevel.fromId(settings.dbEncryptionLevel)
         val file = keyFile()

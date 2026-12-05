@@ -1,0 +1,63 @@
+# 已知问题 KNOWN_ISSUES
+
+状态：`未解决` / `已规避` / `待验证` / `按设计限制`。每条含影响范围、规避方式、计划阶段。
+
+## KI-001 旧版 podman 的 seccomp 配置导致容器内递归改权限/解包失败
+- 现象：`podman build` 解包 JDK 时 `tar: Cannot change mode ...: Operation not permitted`；容器内 `chmod -R` 同样失败。
+- 影响：仅影响**构建/打包环境**（宿主 podman 3.4.4 默认 profile 缺 `fchmodat2`），不影响最终用户运行应用。
+- 规避：镜像构建与打包脚本加 `--security-opt seccomp=unconfined`（`scripts/build-image.sh`）。常规编译/测试/GUI 仍用默认 seccomp。
+- 计划：已规避（ADR-014）。最终报告"风险"一节注明；上游 Fedora 用户的 podman 版本较新，不受影响。
+
+## KI-002 真实 Niri + Noctalia 会话不可用
+- 现象：宿主为无图形会话的 Ubuntu；容器内只有 Xvfb，无 Wayland 合成器、无 WM、无托盘宿主、无 Portal。
+- 影响：窗口规则、托盘、通知、Portal 选择器、输入法、HiDPI、XWayland 缩放等只能"逻辑验证 + 自动化可测部分"，真实会话行为未验证。
+- 规避：所有受影响的验收项在 TEST_REPORT 标记"未在真实会话验证"，并在 COMPATIBILITY 标注；提供用户侧验证步骤。
+- 计划：Phase 6/7 文档化用户验证步骤；若后续拿到 Fedora+Niri 环境再补测。
+
+## KI-003 托盘依赖 SNI host（Niri + Noctalia）
+- 现象：应用使用 AWT `SystemTray`（XWayland），要求桌面提供 StatusNotifierItem host；纯 Niri 无托盘。
+- 影响：无 SNI host 时"最小化到托盘"不可用；退出即退出。
+- 规避：启动时探测 `SystemTray.isSupported()` 与 SNI host（Noctalia 提供时可见）；不可用时禁用该选项并在设置页说明（ADR-007）。
+- 计划：Phase 5.5。
+
+## KI-004 DPAPI 密文与 Linux 凭证格式不兼容
+- 现象：上游用 Windows DPAPI 保护数据库密钥与 Cookie；Linux 无 DPAPI。
+- 影响：Windows 用户数据目录直接拷贝到 Linux 后，已保存的登录态/密钥无法解密；不能静默当作"未登录"或伪造成功。
+- 规避：Linux 优先 Secret Service（libsecret），不可用回退 0600 文件 + AES-GCM；检测到 DPAPI 密文时提示"需要重新登录"，不做静默迁移。
+- 计划：Phase 2.4。
+
+## KI-005 JavaFX 媒体依赖系统 GStreamer 插件
+- 现象：`javafx-media` linux 原生库需要 gtk3/gstreamer 插件；缺插件时音乐/视频预览失败。
+- 影响：媒体预览功能可能降级；不能影响核心下载。
+- 规避：启动时探测库/插件可用性，缺失则禁用预览并提示安装（FFmpeg 预览路径仍可用）；记录到 COMPATIBILITY。
+- 计划：Phase 4.4。
+
+## KI-006 JCEF 原生库与 Chromium 沙箱
+- 现象：JCEF 需下载/解包 Linux 原生包（约 132 MB），Chromium 在部分内核/容器下沙箱受限。
+- 影响：首次启动需下载；容器内可能需 `--no-sandbox` 才能运行（仅测试环境）。
+- 规避：`JcefNativesInstaller` Linux 分支负责解包与权限；容器测试环境允许禁用沙箱，**正式构建/用户环境不默认禁用**（plan 约束）。
+- 计划：Phase 4.1–4.3。
+
+## KI-007 软件渲染回退
+- 现象：无 GPU / 容器 Xvfb 下 Skiko 硬件渲染不可用。
+- 影响：界面可显示但动画性能下降。
+- 规避：`YUNXPC_RENDER_API=SOFTWARE` + `skiko.renderApi` 已在 Linux 生效；有 GPU 时默认硬件渲染。
+- 计划：Phase 1 验证 + Phase 9 性能测试。
+
+## KI-008 自动更新首版禁用
+- 现象：上游 Windows 自更新机制不适用于 RPM 安装。
+- 影响：Linux 首版需通过 dnf 更新。
+- 规避：检测到发行版包管理安装时禁用应用内更新，并在设置页说明。
+- 计划：Phase 8.4。
+
+## KI-009 宿主 Gradle 编译速度慢（环境问题，非产品问题）
+- 现象：`kotlin.compiler.execution.strategy=in-process` + `Xmx4g` 在宿主编译约 9 分钟。
+- 影响：仅影响开发迭代速度。
+- 规避：官方构建在容器内进行（可用并行/更多内存）；必要时调整 `gradle.properties`。
+- 计划：Phase 9 性能/构建时间记录。
+
+## KI-010 未提交的用户改动必须保留
+- 现象：`.gitignore` 有用户本地的 `plan/`、`.gradle-home/` 两行未提交改动（上游仓库无此改动）。
+- 影响：不能覆盖或回滚。
+- 规避：所有提交只 add 移植相关文件；`.gitignore` 用户改动保持工作区状态，不纳入移植提交。
+- 计划：全程。
