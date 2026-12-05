@@ -45,7 +45,7 @@
 - [x] XDG Base Directory 数据/缓存/配置目录（ADR-016）
 - [x] SQLite 官方跨平台驱动验证（Phase 1 单测已覆盖）
 - [x] Linux 凭证保护：STRICT 档 Linux 用 Secret Service（`ss:v1`，`secret-tool`/`gdbus` 探测；密钥环不可用则禁用该档），普通档本机派生密钥（ADR-018）
-- [x] 单实例机制（Linux 文件锁 + 本地 socket 唤醒，ADR-017）
+- [x] 单实例机制（Linux 文件锁 + 本地 socket 唤醒，ADR-017）；Niri 下 `niri msg action focus-window` 聚焦主窗口（T-038）
 - [ ] 通知、托盘、主题、文件选择器、剪贴板、保持唤醒等系统服务
 
 ## Phase 3 网盘解析与下载核心移植

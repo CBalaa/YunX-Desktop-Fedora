@@ -122,6 +122,7 @@ object DesktopActions {
             w.requestFocus()
             w.isAlwaysOnTop = wasOnTop
         }
+        com.yunx.app.util.LinuxWindowActivation.focusMainWindow()
     }
 
     /**

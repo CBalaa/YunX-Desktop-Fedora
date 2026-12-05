@@ -287,6 +287,7 @@ fun main(args: Array<String>) {
                     w.isVisible = true
                     w.toFront()
                     w.requestFocus()
+                    com.yunx.app.util.LinuxWindowActivation.focusMainWindow()
                 }.onFailure { com.yunx.app.util.Log.w("YunX-SingleInstance", "还原主窗口失败：${it.message}") }
                 com.yunx.app.util.Log.i("YunX-SingleInstance", "已按第二个实例的请求还原主窗口")
             }

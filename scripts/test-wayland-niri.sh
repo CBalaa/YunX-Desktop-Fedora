@@ -231,6 +231,23 @@ python3 /workdir/scripts/yunxctl show 2>&1 | tee -a "$LOG" || true
 import -display :99 -window root /workdir/build/logs/wayland-niri-shot.png 2>/dev/null || true
 grim "$WAYLAND_DISPLAY" /workdir/build/logs/wayland-niri-shot.grim.png 2>/dev/null || true
 
+echo "=== [6b] Niri IPC 窗口聚焦验证（alacritty 抢焦点 → yunxctl show 抢回）" | tee -a "$LOG"
+WAYLAND_DISPLAY="$WAYLAND_DISPLAY" alacritty >/tmp/alacritty.log 2>&1 &
+sleep 3
+TERM_ID=$(niri msg --json windows | python3 -c "import json,sys; arr=json.load(sys.stdin); print(next((w[\"id\"] for w in arr if w.get(\"app_id\")==\"Alacritty\"), \"\"))")
+echo "alacritty window id=$TERM_ID" | tee -a "$LOG"
+if [ -n "$TERM_ID" ]; then
+    niri msg action focus-window --id "$TERM_ID" | tee -a "$LOG"
+    sleep 1
+    echo "聚焦终端后 focused=$(niri msg --json focused-window | head -c 400)" | tee -a "$LOG"
+    python3 /workdir/scripts/yunxctl show 2>&1 | tee -a "$LOG" || true
+    sleep 2
+    echo "yunxctl show 后 focused=$(niri msg --json focused-window | head -c 400)" | tee -a "$LOG"
+else
+    echo "警告：alacritty 未创建窗口，跳过聚焦验证" | tee -a "$LOG"
+    tail -20 /tmp/alacritty.log | tee -a "$LOG" || true
+fi
+
 echo "=== [7] 退出应用" | tee -a "$LOG"
 python3 /workdir/scripts/yunxctl quit 2>&1 | tee -a "$LOG" || true
 for _ in $(seq 1 30); do kill -0 "$JAVA_PID" 2>/dev/null || break; sleep 1; done
@@ -243,6 +260,7 @@ OK=1
 fail() { echo "断言失败：$1" | tee -a "$LOG"; OK=0; }
 grep -q "app_id.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "niri 未识别 app-id=com-yunx-app-MainKt"
 grep -q "0 errors, 0 warnings" /workdir/build/logs/wayland-niri-test.log || fail "Noctalia 插件 lint 未通过"
+grep -q "yunxctl show 后 focused=.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "niri IPC 聚焦未切回应用窗口"
 grep -q "notifications owner: (true,)" /workdir/build/logs/wayland-niri-test.log || fail "Noctalia 通知守护未注册 org.freedesktop.Notifications"
 grep -q "running.*true" /workdir/build/logs/wayland-niri-test.log || fail "yunxctl status 未返回 running:true"
 grep -q "app alive after quit: no" /workdir/build/logs/wayland-niri-test.log || fail "应用未按 yunxctl quit 退出"
