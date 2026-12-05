@@ -212,6 +212,12 @@ object DesktopActions {
      *
      * @return 选中目录绝对路径；取消返回 null
      */
+    /**
+     * Portal 文件选择器仍为实验特性：真实 portal 的 Response 需要持久 D-Bus 连接，
+     * 当前 gdbus 一次性调用只验证了 mock 协议；默认关闭避免真实桌面上超时回退。
+     */
+    private fun portalPickerEnabled(): Boolean = System.getenv("YUNX_PORTAL_PICKER") == "1"
+
     fun pickDirectory(): String? {
         val osName = System.getProperty("os.name", "").lowercase()
         val isMac = osName.contains("mac") || osName.contains("darwin")
@@ -239,7 +245,7 @@ object DesktopActions {
             }
         }
 
-        if (com.yunx.app.platform.Platform.isLinux) {
+        if (com.yunx.app.platform.Platform.isLinux && portalPickerEnabled()) {
             val portal = PortalFileChooser.choose("选择文件夹", directory = true, currentFolder = defaultDownloadDir)
             if (portal != null) {
                 if (portal.cancelled || portal.uris.isEmpty()) return null
@@ -293,7 +299,7 @@ object DesktopActions {
             }
         }
 
-        if (com.yunx.app.platform.Platform.isLinux) {
+        if (com.yunx.app.platform.Platform.isLinux && portalPickerEnabled()) {
             val portal = PortalFileChooser.choose(
                 title = "选择文件",
                 filters = filters,
@@ -341,7 +347,7 @@ object DesktopActions {
             }
         }
 
-        if (com.yunx.app.platform.Platform.isLinux) {
+        if (com.yunx.app.platform.Platform.isLinux && portalPickerEnabled()) {
             val portal = PortalFileChooser.choose(
                 title = title,
                 filters = filters,

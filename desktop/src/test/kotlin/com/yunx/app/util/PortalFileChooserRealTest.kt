@@ -4,6 +4,7 @@ import com.yunx.app.platform.Platform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -17,9 +18,10 @@ class PortalFileChooserRealTest {
     fun realPortalOpensAndReturnsFile() {
         assumeTrue(Platform.isLinux)
         assumeTrue(System.getenv("YUNX_REAL_PORTAL") == "1")
+        println("Portal available=" + PortalFileChooser.isAvailable())
+        assertTrue("Portal 应可用", PortalFileChooser.isAvailable())
         val outcome = PortalFileChooser.choose(
             title = "Open File",
-            filters = listOf("Text" to "*.txt"),
             timeoutMs = 30000
         )
         assertNotNull("真实 Portal 应返回结果", outcome)

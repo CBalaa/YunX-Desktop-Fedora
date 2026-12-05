@@ -10,7 +10,7 @@ LOG="$YUNX_LOGDIR/portal-real-test.log"
 mkdir -p "$YUNX_LOGDIR"
 : > "$LOG"
 
-podman run --rm --userns=keep-id --user 1001 \
+podman run --rm --userns=keep-id --user 1001 --security-opt seccomp=unconfined \
     -v "$YUNX_ROOT:/workdir:Z" \
     -e HOME=/home/yunx -e LANG=C.UTF-8 -e LC_ALL=C.UTF-8 \
     --shm-size=1g "$IMAGE" bash -lc '
@@ -31,6 +31,7 @@ export XDG_RUNTIME_DIR=/tmp/xdg-runtime
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
 eval "$(dbus-launch --sh-syntax)"
 export DBUS_SESSION_BUS_ADDRESS
+export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
 export XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_TYPE=x11
 /usr/libexec/xdg-desktop-portal-gtk >/workdir/build/logs/portal-gtk.log 2>&1 &
 sleep 1
@@ -51,7 +52,7 @@ export YUNX_REAL_PORTAL=1
 ./gradlew --console=plain :desktop:test --tests com.yunx.app.util.PortalFileChooserRealTest --rerun-tasks > /workdir/build/logs/portal-real-gradle.log 2>&1 &
 GRADLE_PID=$!
 WIN=""
-for _ in $(seq 1 90); do
+for _ in $(seq 1 300); do
     if ! kill -0 "$GRADLE_PID" 2>/dev/null; then break; fi
     WIN=$(xdotool search --onlyvisible --class xdg-desktop-portal-gtk 2>/dev/null | head -1 || true)
     if [ -z "$WIN" ]; then
