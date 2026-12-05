@@ -30,6 +30,21 @@ class Portal(dbus.service.Object):
         out_signature="o",
         sender_keyword="sender",
     )
+    @dbus.service.method(
+        "org.freedesktop.portal.FileChooser",
+        in_signature="ssa{sv}",
+        out_signature="o",
+        sender_keyword="sender",
+    )
+    def OpenFile(self, parent, title, options, sender=None):
+        return self._schedule(sender, options)
+
+    @dbus.service.method(
+        "org.freedesktop.portal.FileChooser",
+        in_signature="ssa{sv}",
+        out_signature="o",
+        sender_keyword="sender",
+    )
     def SaveFile(self, parent, title, options, sender=None):
         return self._schedule(sender, options)
 

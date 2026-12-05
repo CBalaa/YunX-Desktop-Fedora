@@ -52,8 +52,9 @@ object PortalFileChooser {
     ): Outcome? {
         if (!Platform.isLinux) return null
         if (!isAvailable()) return null
+        if (!ensureFileChooserReady()) return null
         val token = "yunx" + System.nanoTime()
-        val method = if (saveAs != null) "SaveFile" else "Open"
+        val method = if (saveAs != null) "SaveFile" else "OpenFile"
         val options = buildOptions(token, filters, multiple, directory, saveAs, currentFolder)
         val callOutput = runGdbus(
             listOf(
@@ -70,6 +71,25 @@ object PortalFileChooser {
         val requestPath = callOutput.substringAfter(marked).substringBefore(",").trim().trim('\'')
         if (requestPath.isBlank()) return null
         return monitorResponse(requestPath, timeoutMs)
+    }
+
+    /**
+     * 等待 portal frontend 导出 FileChooser 接口（启动瞬间 NameHasOwner 已 true，但接口注册稍晚）。
+     * 最多等待 timeoutMs，超时视为不可用。
+     */
+    private fun ensureFileChooserReady(timeoutMs: Long = 5000): Boolean {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        while (System.nanoTime() < deadline) {
+            val introspect = runGdbus(
+                listOf("introspect", "--session", "--dest", PORTAL_NAME, "--object-path", PORTAL_PATH),
+                timeoutMs = 1500
+            )
+            if (introspect != null && introspect.contains("interface org.freedesktop.portal.FileChooser")) {
+                return true
+            }
+            Thread.sleep(200)
+        }
+        return false
     }
 
     private fun buildOptions(
