@@ -49,6 +49,7 @@ echo "portal frontend/backend 日志：" | tee -a "$LOG"; tail -8 /workdir/build
 echo "=== [2] 启动真实 Portal 测试并自动操作 GTK 对话框" | tee -a "$LOG"
 printf "portal test file\n" > /tmp/portal-real.txt
 export YUNX_REAL_PORTAL=1
+export YUNX_PORTAL_HELPER=/workdir/scripts/test-support/portal_helper.py
 ./gradlew --console=plain :desktop:test --tests com.yunx.app.util.PortalFileChooserRealTest --rerun-tasks > /workdir/build/logs/portal-real-gradle.log 2>&1 &
 GRADLE_PID=$!
 WIN=""

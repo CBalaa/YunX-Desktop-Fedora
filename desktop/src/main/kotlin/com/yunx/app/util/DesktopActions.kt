@@ -216,7 +216,13 @@ object DesktopActions {
      * Portal 文件选择器仍为实验特性：真实 portal 的 Response 需要持久 D-Bus 连接，
      * 当前 gdbus 一次性调用只验证了 mock 协议；默认关闭避免真实桌面上超时回退。
      */
-    private fun portalPickerEnabled(): Boolean = System.getenv("YUNX_PORTAL_PICKER") == "1"
+    private fun portalPickerEnabled(): Boolean {
+        val env = System.getenv("YUNX_PORTAL_PICKER")
+        if (env == "0") return false
+        if (env == "1") return true
+        // 默认：helper 依赖可用时启用（真实 portal 需要持久 D-Bus 连接，由 python helper 提供）
+        return PortalFileChooser.isHelperUsable()
+    }
 
     fun pickDirectory(): String? {
         val osName = System.getProperty("os.name", "").lowercase()
@@ -246,7 +252,7 @@ object DesktopActions {
         }
 
         if (com.yunx.app.platform.Platform.isLinux && portalPickerEnabled()) {
-            val portal = PortalFileChooser.choose("选择文件夹", directory = true, currentFolder = defaultDownloadDir)
+            val portal = PortalFileChooser.choose("选择文件夹", directory = true, currentFolder = defaultDownloadDir, timeoutMs = 120000)
             if (portal != null) {
                 if (portal.cancelled || portal.uris.isEmpty()) return null
                 return PortalFileChooser.uriToPath(portal.uris.first())
@@ -303,7 +309,8 @@ object DesktopActions {
             val portal = PortalFileChooser.choose(
                 title = "选择文件",
                 filters = filters,
-                currentFolder = defaultDownloadDir
+                currentFolder = defaultDownloadDir,
+                timeoutMs = 120000
             )
             if (portal != null) {
                 if (portal.cancelled || portal.uris.isEmpty()) return null
@@ -352,7 +359,8 @@ object DesktopActions {
                 title = title,
                 filters = filters,
                 saveAs = defaultName,
-                currentFolder = defaultDownloadDir
+                currentFolder = defaultDownloadDir,
+                timeoutMs = 120000
             )
             if (portal != null) {
                 if (portal.cancelled || portal.uris.isEmpty()) return null

@@ -1,5 +1,6 @@
 package com.yunx.app.util
 
+import com.yunx.app.AppContext
 import com.yunx.app.platform.Platform
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -19,6 +20,20 @@ object PortalFileChooser {
 
     /** uris 为空且 cancelled=true 表示用户取消；null 表示 Portal 不可用/协议失败 */
     data class Outcome(val uris: List<String>, val cancelled: Boolean)
+
+    @Volatile
+    private var helperUsableCache: Boolean? = null
+
+    /** helper 运行时依赖（python3 + dbus + gi）是否可用；结果缓存 */
+    fun isHelperUsable(): Boolean {
+        helperUsableCache?.let { return it }
+        val usable = runCatching {
+            val process = ProcessBuilder("python3", "-c", "import dbus, gi").redirectErrorStream(true).start()
+            process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() == 0
+        }.getOrDefault(false)
+        helperUsableCache = usable
+        return usable
+    }
 
     /** file:// URI → 本地路径（URI 解码）；非法返回 null */
     fun uriToPath(uri: String): String? = runCatching { java.net.URI(uri).path }.getOrNull()
@@ -52,6 +67,11 @@ object PortalFileChooser {
     ): Outcome? {
         if (!Platform.isLinux) return null
         if (!isAvailable()) return null
+        // 优先持久 D-Bus helper：真实 portal 的 Response 与调用必须同一连接（gdbus 一次性调用收不到）
+        val helper = helperScript()
+        if (helper != null) {
+            return chooseViaHelper(helper, title, filters, multiple, directory, saveAs, timeoutMs)
+        }
         if (!ensureFileChooserReady()) return null
         val token = "yunx" + System.nanoTime()
         val method = if (saveAs != null) "SaveFile" else "OpenFile"
@@ -90,6 +110,65 @@ object PortalFileChooser {
             Thread.sleep(200)
         }
         return false
+    }
+
+    /** 持久连接 helper：环境变量优先，否则从 classpath 资源解包到缓存目录 */
+    private fun helperScript(): File? {
+        System.getenv("YUNX_PORTAL_HELPER")?.let { path ->
+            val file = File(path)
+            if (file.isFile) return file
+        }
+        val cached = File(AppContext.cacheDir, "portal_helper.py")
+        if (cached.isFile) return cached
+        return runCatching {
+            val stream = PortalFileChooser::class.java.getResourceAsStream("/portal_helper.py") ?: return null
+            cached.parentFile?.mkdirs()
+            stream.use { input -> cached.outputStream().use { input.copyTo(it) } }
+            cached.setExecutable(true, false)
+            cached
+        }.getOrNull()?.takeIf { it.isFile }
+    }
+
+    private fun chooseViaHelper(
+        helper: File,
+        title: String,
+        filters: List<Pair<String, String>>,
+        multiple: Boolean,
+        directory: Boolean,
+        saveAs: String?,
+        timeoutMs: Long
+    ): Outcome? {
+        val request = org.json.JSONObject()
+            .put("mode", if (saveAs != null) "save" else "open")
+            .put("title", title)
+            .put("multiple", multiple)
+            .put("directory", directory)
+        if (saveAs != null) request.put("saveAs", saveAs)
+        if (filters.isNotEmpty()) {
+            val array = org.json.JSONArray()
+            filters.forEach { (name, pattern) ->
+                array.put(org.json.JSONObject().put("name", name).put("patterns", org.json.JSONArray().put(pattern)))
+            }
+            request.put("filters", array)
+        }
+        return runCatching {
+            val process = ProcessBuilder("python3", helper.absolutePath, request.toString())
+                .redirectErrorStream(true)
+                .start()
+            if (!process.waitFor(timeoutMs + 5000, TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly()
+                return@runCatching null
+            }
+            val output = process.inputStream.bufferedReader().readText().trim()
+            if (output.isEmpty()) return@runCatching null
+            val json = org.json.JSONObject(output.lineSequence().last())
+            if (json.has("error")) return@runCatching null
+            val response = json.optInt("response", 1)
+            if (response != 0) return@runCatching Outcome(emptyList(), cancelled = true)
+            val uris = json.optJSONArray("uris") ?: org.json.JSONArray()
+            val list = (0 until uris.length()).map { uris.getString(it) }
+            Outcome(list, cancelled = list.isEmpty())
+        }.getOrNull()
     }
 
     private fun buildOptions(

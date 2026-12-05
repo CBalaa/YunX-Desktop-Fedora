@@ -41,6 +41,8 @@ Requires:       dbus-libs
 Requires:       systemd-libs
 Requires:       libsecret
 Requires:       python3
+Requires:       python3-dbus
+Requires:       python3-gobject
 Requires:       xdg-utils
 Requires:       desktop-file-utils
 Requires:       hicolor-icon-theme

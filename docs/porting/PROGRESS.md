@@ -61,7 +61,7 @@
 - [~] JCEF 沙箱与安全参数（Linux 沙箱参数待 Phase 4.3 复核；冒烟运行未关闭沙箱）
 - [~] JavaFX 媒体：linux classifier 已接入；FFmpeg 4.x 兼容库缺失时自动回退 ffplay 并提示（Phase 4.4 探测已完成）
 
-- [~] XDG Portal 文件选择器客户端（实验）：`FileChooser.OpenFile/SaveFile` + mock 协议 T-036；真实 gtk 对话框可创建但 gdbus 单次连接收不到定向 Response（T-037），故默认关闭、`YUNX_PORTAL_PICKER=1` 才启用，普通路径 Swing/AWT
+- [x] XDG Portal 文件选择器：`FileChooser.OpenFile/SaveFile` + v3 filters；持久 D-Bus helper（python3-dbus）解决 Response 定向问题；mock 协议 T-036 + 真实 portal+gtk 对话框端到端 T-037 均通过；Linux 默认 Portal-first，依赖缺失回退 Swing/AWT
 
 ## Phase 5 标准 Linux 桌面集成
 - [x] 外部打开/目录（Linux 分支：`xdg-open` 打开目录、`Desktop.open` 打开文件；"在文件中显示"降级为打开所在目录）
