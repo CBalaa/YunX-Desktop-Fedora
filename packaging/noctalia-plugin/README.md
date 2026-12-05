@@ -6,11 +6,13 @@
 
 ```text
 noctalia-plugin/            ← 插件源根目录（`plugins source add ... path` 指向这里）
-└── yunx/desktop/           ← 单个插件目录（含 plugin.toml/脚本；lint 传这一层）
+└── desktop/                ← 单插件目录：名字必须是 id 中 / 之后的部分（不能写成 yunx/desktop/）
     ├── plugin.toml
     ├── bridge.luau
     ├── widget.luau
-    └── panel.luau
+    ├── panel.luau
+    ├── thumbnail.webp
+    └── translations/en.json
 ```
 
 RPM 会把整棵源目录安装到 `/usr/share/yunx/noctalia-plugin/`（不会自动启用）。
@@ -18,7 +20,7 @@ RPM 会把整棵源目录安装到 `/usr/share/yunx/noctalia-plugin/`（不会�
 ## 启用命令
 
 ```bash
-noctalia plugins lint /usr/share/yunx/noctalia-plugin/yunx/desktop   # 离线校验清单
+noctalia plugins lint /usr/share/yunx/noctalia-plugin/desktop        # 离线校验清单
 noctalia msg plugins source add yunx path /usr/share/yunx/noctalia-plugin
 noctalia msg plugins update yunx
 noctalia msg plugins list | grep yunx/desktop
@@ -33,11 +35,14 @@ noctalia msg plugins source remove yunx
 
 - [x] `noctalia plugins lint`：**0 errors, 0 warnings**（容器内 Noctalia 5.6.0 离线 lint，2026-12-05）；
 - [x] `source add` / `update` 可用；补齐 `icon`/`thumbnail.webp` 后 `plugins list` 显示 `yunx/desktop [yunx] 1.0.0 disabled`；
-- [!] `plugins enable` 实测仍报 `parse error: File could not be opened for reading`（Noctalia 5.6.0；导出目录文件齐全），需继续对照官方 example 排查运行时要求（见 docs/porting/KNOWN_ISSUES.md KI-011）；
-- [ ] **插件运行时脚本未验证**：官方 example 插件/api 细节未在本仓库实测，`bridge.luau` 中
-      `noctalia.runAsync`/`commandExists`/`setUpdateInterval` 等函数名以官方文档为准，若宿主报错需按
-      实际版本调整；插件失败不影响主功能（`yunxctl` 与控制 socket 独立可用，见 `scripts/test-control-download.sh`）。
+- [x] `plugins enable` 成功（修复 path 源目录命名后）：日志显示 enabling plugin / loaded plugin (3 entries) / started service yunx/desktop:bridge；
+- [x] `noctalia msg plugin yunx/desktop:bridge all state ...` 返回 `ok: dispatched 1`（事件已派发到服务）；
+- [ ] 部件/面板的实际渲染与交互（`panel-toggle`、状态栏添加部件）需真实桌面会话肉眼确认；
 - [ ] Noctalia 版本演进后需重跑 lint 与启用流程（`plugin_api` 门控会随版本变化）。
+
+## 关键约定（踩坑记录）
+
+- path 源中插件目录名必须是插件 id 的后半段：`id = "yunx/desktop"` → 目录 `desktop/`；写成 `yunx/desktop/` 时 Noctalia 会去找 `<源根>/desktop/plugin.toml` 并报 `parse error: File could not be opened for reading`（KI-011，已修复）；
 
 ## 说明
 

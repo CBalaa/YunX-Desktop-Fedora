@@ -22,6 +22,7 @@ podman run --rm --userns=keep-id --user 1001 \
     -v "$YUNX_ROOT:/workdir:Z" \
     -e HOME=/home/yunx -e LANG=C.UTF-8 -e LC_ALL=C.UTF-8 \
     -e YUNXPC_RENDER_API=SOFTWARE -e LIBGL_ALWAYS_SOFTWARE=1 \
+    ${YUNX_STRACE:+-e YUNX_STRACE --cap-add=SYS_PTRACE --security-opt seccomp=unconfined} \
     --shm-size=2g -w /home/yunx "$YUNX_DEV_IMAGE" bash -lc '
 set -uo pipefail
 LOG=/workdir/build/logs/wayland-niri-test.log
@@ -43,6 +44,8 @@ DBUS_PID=""
 
 cleanup() {
     kill ${NOCTALIA_PID:+$NOCTALIA_PID} ${XWLSAT_PID:+$XWLSAT_PID} ${NIRI_PID:+$NIRI_PID} ${XVFB_PID:+$XVFB_PID} ${DBUS_PID:+$DBUS_PID} 2>/dev/null || true
+    sleep 1
+    cp /tmp/noctalia-strace.log /workdir/build/logs/noctalia-strace.log 2>/dev/null || true
     sleep 1
     kill -9 "$NOCTALIA_PID" "$XWLSAT_PID" "$NIRI_PID" "$XVFB_PID" 2>/dev/null || true
     [ -n "${DBUS_PID:-}" ] && kill "$DBUS_PID" 2>/dev/null || true
@@ -92,12 +95,17 @@ fi
 
 echo "=== [3] 启动 Noctalia（Wayland shell + 通知守护）" | tee -a "$LOG"
 # 先把插件放进用户本地数据目录（local source root），绕过 path 源导出，直接验证运行时脚本
-PLUGIN_SRC=/workdir/packaging/noctalia-plugin/yunx/desktop
+PLUGIN_SRC=/workdir/packaging/noctalia-plugin/desktop
 LOCAL_PLUGIN_ROOT="$HOME/.local/share/noctalia/plugins"
 mkdir -p "$LOCAL_PLUGIN_ROOT/yunx"
 cp -a "$PLUGIN_SRC" "$LOCAL_PLUGIN_ROOT/yunx/desktop"
 echo "本地插件已放置：$(find "$LOCAL_PLUGIN_ROOT" -maxdepth 4 -type f | wc -l) 个文件" | tee -a "$LOG"
-noctalia > /workdir/build/logs/noctalia.log 2>&1 &
+if [ -n "${YUNX_STRACE:-}" ]; then
+    echo "（strace 模式：跟踪 Noctalia openat/access）" | tee -a "$LOG"
+    strace -f -e trace=openat,open,access -o /tmp/noctalia-strace.log noctalia > /workdir/build/logs/noctalia.log 2>&1 &
+else
+    noctalia > /workdir/build/logs/noctalia.log 2>&1 &
+fi
 NOCTALIA_PID=$!
 sleep 6
 echo "noctalia alive: $(kill -0 "$NOCTALIA_PID" 2>/dev/null && echo yes || echo no)" | tee -a "$LOG"
@@ -105,7 +113,7 @@ OWNER=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/free
 echo "notifications owner: $OWNER" | tee -a "$LOG"
 
 echo "=== [3b] Noctalia 插件：本地目录 + lint / 启用 / 推送" | tee -a "$LOG"
-noctalia plugins lint /workdir/packaging/noctalia-plugin/yunx/desktop 2>&1 | tee -a "$LOG"
+noctalia plugins lint /workdir/packaging/noctalia-plugin/desktop 2>&1 | tee -a "$LOG"
 echo "--- 等待 Noctalia IPC 就绪（最多 60s）" | tee -a "$LOG"
 for _ in $(seq 1 60); do
     if noctalia msg plugins list >/tmp/noc-list.log 2>&1; then break; fi
@@ -155,6 +163,8 @@ for f in $(find "$HOME/.local/share/noctalia" -maxdepth 6 -name "plugin.toml" 2>
 done
 echo "--- noctalia.log 最后 25 行:" | tee -a "$LOG"
 tail -25 /workdir/build/logs/noctalia.log 2>/dev/null | sed -e "s/\x1b\[[0-9;]*m//g" | tee -a "$LOG"
+cp /tmp/noctalia-strace.log /workdir/build/logs/noctalia-strace.log 2>/dev/null || true
+echo "strace 行数：$(wc -l </tmp/noctalia-strace.log 2>/dev/null || echo 0)" | tee -a "$LOG"
 
 
 echo "=== [4] X11 接入（niri 26.04 自带 Xwayland，监听 :0）" | tee -a "$LOG"
