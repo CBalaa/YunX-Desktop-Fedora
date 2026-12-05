@@ -224,7 +224,11 @@ object BrowserCookieImporter {
         String(body, Charsets.UTF_8)
     }.getOrNull()
 
-    private fun cookiesFileFor(root: File): File = File(File(root, "Network"), "Cookies")
+    /** Chromium 配置目录里的 Cookie 库：新版在 `<profile>/Network/Cookies`，Linux 老/部分版本在 `<profile>/Cookies` */
+    private fun cookiesFileFor(root: File): File {
+        val network = File(File(root, "Network"), "Cookies")
+        return if (network.isFile) network else File(root, "Cookies")
+    }
 
     // ---------- Firefox ----------
 
