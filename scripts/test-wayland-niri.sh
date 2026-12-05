@@ -231,6 +231,10 @@ python3 /workdir/scripts/yunxctl show 2>&1 | tee -a "$LOG" || true
 import -display :99 -window root /workdir/build/logs/wayland-niri-shot.png 2>/dev/null || true
 grim "$WAYLAND_DISPLAY" /workdir/build/logs/wayland-niri-shot.grim.png 2>/dev/null || true
 
+echo "=== [6a] SNI 托盘注册检查" | tee -a "$LOG"
+SNI_ITEMS=$(gdbus call --session --dest org.kde.StatusNotifierWatcher --object-path /StatusNotifierWatcher --method org.freedesktop.DBus.Properties.Get org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems 2>&1 || true)
+echo "SNI watcher items: $SNI_ITEMS" | tee -a "$LOG"
+
 echo "=== [6b] Niri IPC 窗口聚焦验证（alacritty 抢焦点 → yunxctl show 抢回）" | tee -a "$LOG"
 WAYLAND_DISPLAY="$WAYLAND_DISPLAY" alacritty >/tmp/alacritty.log 2>&1 &
 sleep 3
@@ -268,6 +272,7 @@ grep -q "app_id.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log 
 grep -q "0 errors, 0 warnings" /workdir/build/logs/wayland-niri-test.log || fail "Noctalia 插件 lint 未通过"
 grep -q "yunxctl show 后 focused=.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "niri IPC 聚焦未切回应用窗口"
 grep -q "插件 show 事件后 focused=.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "插件 onIpc show 事件未聚焦应用"
+grep -q "SNI watcher items:.*StatusNotifierItem" /workdir/build/logs/wayland-niri-test.log || fail "SNI 托盘未注册到 Noctalia watcher"
 grep -q "notifications owner: (true,)" /workdir/build/logs/wayland-niri-test.log || fail "Noctalia 通知守护未注册 org.freedesktop.Notifications"
 grep -q "running.*true" /workdir/build/logs/wayland-niri-test.log || fail "yunxctl status 未返回 running:true"
 grep -q "app alive after quit: no" /workdir/build/logs/wayland-niri-test.log || fail "应用未按 yunxctl quit 退出"

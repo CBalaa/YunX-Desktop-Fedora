@@ -77,6 +77,14 @@ fun main(args: Array<String>) {
     SingleInstance.startActivationListener()
     // 本地控制接口（plan §7.1）：yunxctl / Noctalia 插件用（Linux 专用）
     com.yunx.app.control.ControlServer.start()
+    // Linux SNI 托盘（Noctalia bar 的 tray 是 SNI host）：helper 不可用时自动降级为无托盘
+    com.yunx.app.util.SniTray.start(
+        onShow = { com.yunx.app.util.WindowActivation.request() },
+        onQuit = {
+            com.yunx.app.util.Log.i("YunX-SniTray", "收到托盘退出请求")
+            Runtime.getRuntime().exit(0)
+        }
+    )
 
     // ★ 老旧 / 基础显示适配器（如 ATI Radeon 3000）上，OPENGL(ANGLE) 会出现「界面有形状、
     //   但一个文字都不渲染」，这类设备由 [RenderApiChooser] 自动退到 SOFTWARE。
@@ -173,6 +181,7 @@ fun main(args: Array<String>) {
             JcefHolder.disposeQuietly()
             com.yunx.app.util.SingleInstance.dispose()
             com.yunx.app.control.ControlServer.stop()
+            com.yunx.app.util.SniTray.stop()
         }
     )
 

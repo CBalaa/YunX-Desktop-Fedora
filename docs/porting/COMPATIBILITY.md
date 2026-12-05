@@ -12,7 +12,7 @@
 | 3 | SQLite | 裁剪 `libs/sqlite-jdbc-...-win.jar` | 官方 `org.xerial:sqlite-jdbc:3.47.1.0` | 已验证（Phase 1：86 单测含 DB/DAO 用例通过） | 容器内单测 + 启动后 DB 读写 |
 | 4 | 凭证保护 | DPAPI（`DbKeyStore`/`CredentialCipher`） | Windows=DPAPI / Linux=Secret Service（`ss:v1`，`secret-tool`），无密钥环时禁用该档；普通档=本机派生密钥 | 已实现，待有密钥环的真实桌面验证（容器内无密钥环，验证降级路径） | 单测 + 无 Secret Service 场景降级验证 + 真实 GNOME/KWallet 环境复测 |
 | 5 | 单实例/唤醒已有窗口 | named mutex + `FindWindow` + 注册表 | `XDG_RUNTIME_DIR` 文件锁 + 本地 socket `activate` | 已验证（Phase 2.5，双实例测试通过） | 双实例启动测试 |
-| 6 | 托盘 | Win32 Shell_NotifyIcon + 自绘菜单 | Linux 默认不提供（Niri+Noctalia 仅 SNI，AWT 是 XEmbed）；`YUNX_TRAY=1` 时才探测 | 降级（按设计，ADR-020） | 无托盘宿主时"最小化到托盘"不展示、关闭行为回退 |
+| 6 | 托盘 | Win32 Shell_NotifyIcon + 自绘菜单 | Linux：**SNI StatusNotifierItem + DBusMenu**（python3-dbus helper，注册到 Noctalia bar tray watcher）；AWT XEmbed 仅 `YUNX_TRAY=1` 时探测 | SNI helper 协议 + Java 集成测试通过（T-040）；嵌套 Noctalia watcher 注册成功；图标视觉待肉眼 | 真实桌面托盘交互 |
 | 7 | 通知 | Windows Toast（`WindowsToastNotifier`） | `notify-send`（Freedesktop Notifications）；开始/结束各一条，缺失降级 | 已实现（无守护进程环境验证降级路径） | 真实 Noctalia/GNOME 会话复测 |
 | 8 | 文件/文件夹选择器 | Win32 对话框 + `picker/PositionPicker.cs` | XDG Desktop Portal 优先，AWT FileDialog 回退 | 待移植 | 保存/打开目录流程手测 |
 | 9 | 外部打开/定位文件 | `ShellExecute`/explorer | `xdg-open` / `Desktop.open` | 部分（`Desktop.open` 已有） | 打开文件/链接 |

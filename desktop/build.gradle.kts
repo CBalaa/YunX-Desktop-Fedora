@@ -211,6 +211,7 @@ tasks.register<JavaExec>("testInProcess") {
         "com.yunx.app.util.PortalFileChooserMockTest",
         "com.yunx.app.util.PortalFileChooserUriTest",
         "com.yunx.app.util.PortalFileChooserRealTest",
+        "com.yunx.app.util.SniTrayTest",
         "com.yunx.app.util.RealBrowserCookieImportTest",
         "com.yunx.app.util.RealBrowserKeyringCookieImportTest",
         "com.yunx.app.data.preview.FfplayManagerLinuxTest",
