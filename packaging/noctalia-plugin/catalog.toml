@@ -9,6 +9,7 @@ updated_at = 1796490000
 added_at = 1796490000
 author = "YunX-Linux"
 license = "AGPL-3.0-only"
+icon = "download"
 description = "YunX 下载状态与窗口控制集成（通过 yunxctl）"
 plugin_api = 3
 tags = ["yunx", "download"]

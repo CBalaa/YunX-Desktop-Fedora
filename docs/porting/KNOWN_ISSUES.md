@@ -15,7 +15,7 @@
 - 计划：在真实 Fedora + Niri 桌面执行 USER_GUIDE §9 清单后关闭。
 
 ## KI-011 Noctalia 插件运行时启用失败（parse error）
-- 现象：Noctalia 5.6.0 中 `noctalia msg plugins source add yunx path ...` 成功、`plugins list` 可见源，但 `plugins enable yunx/desktop` 返回 `parse error: File could not be opened for reading`；离线 `noctalia plugins lint` 为 0 errors/0 warnings。
+- 现象：Noctalia 5.6.0 中 `noctalia msg plugins source add yunx path ...` 成功，补齐 `icon`/`thumbnail.webp` 后 `plugins list` 能看到 `yunx/desktop [yunx] 1.0.0 disabled`，但 `plugins enable yunx/desktop` 在后台导出完成后返回 `parse error: File could not be opened for reading`（导出目录中 plugin.toml / bridge.luau / widget.luau / panel.luau / translations/en.json / thumbnail.webp 均存在）；离线 `noctalia plugins lint` 为 0 errors/0 warnings。
 - 影响：插件无法在容器内完成启用/推送验证（plan §7.3 为可选增强；不影响应用主功能）。
 - 规避/计划：插件已按官方 source 结构整理（`catalog.toml` + `yunx/desktop/` + translations），RPM 安装源目录；需在真实 Noctalia 会话对照官方 example 插件补齐运行时要求（可能为额外资源/清单字段），再复测启用与 `msg plugin ... state` 推送。
 - 状态：已记录；lint 与源注册已验证，运行时启用待复测。

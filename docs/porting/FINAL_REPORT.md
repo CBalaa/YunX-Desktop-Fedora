@@ -60,8 +60,8 @@
 
 | 工件 | 大小 | SHA256 |
 | --- | --- | --- |
-| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,479,486 B（约 230 MB） | `2c839276dccf0fd2408e10b041b9344e84f489c8189380ccdbbca6d02fbd6962` |
-| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,953,288 B（约 220 MB） | `92eaeb463dad3bfb46f20f0e3181f80370673ba680066976c8aa084cf482506a` |
+| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,488,436 B（约 230 MB） | `2a1b6c09816403e94d903f7e9643b47d4e7cb7dd8277c64ba552cae07edab56a` |
+| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,962,365 B（约 220 MB） | `b88e8be47a34684d62dec87d08e9b7158eacad1db5700b9a580e8e675ed03a9f` |
 
 说明：工件由 `scripts/package-linux.sh` 在 Fedora 45 容器内构建；`build/dist/` 为本地构建产物（不入库）。
 

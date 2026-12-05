@@ -32,8 +32,8 @@ noctalia msg plugins source remove yunx
 ## 已验证 / 未验证（截至本次移植）
 
 - [x] `noctalia plugins lint`：**0 errors, 0 warnings**（容器内 Noctalia 5.6.0 离线 lint，2026-12-05）；
-- [x] `source add` / `update` / `list` 在嵌套 Niri+Noctalia 会话中可用（IPC socket 可用）；
-- [!] `plugins enable` 实测报 `parse error: File could not be opened for reading`（Noctalia 5.6.0）；插件已按官方 source 结构（catalog.toml + 插件子目录 + translations）整理，仍需对照官方 example 补齐运行时要求后复测（见 docs/porting/KNOWN_ISSUES.md KI-011）；
+- [x] `source add` / `update` 可用；补齐 `icon`/`thumbnail.webp` 后 `plugins list` 显示 `yunx/desktop [yunx] 1.0.0 disabled`；
+- [!] `plugins enable` 实测仍报 `parse error: File could not be opened for reading`（Noctalia 5.6.0；导出目录文件齐全），需继续对照官方 example 排查运行时要求（见 docs/porting/KNOWN_ISSUES.md KI-011）；
 - [ ] **插件运行时脚本未验证**：官方 example 插件/api 细节未在本仓库实测，`bridge.luau` 中
       `noctalia.runAsync`/`commandExists`/`setUpdateInterval` 等函数名以官方文档为准，若宿主报错需按
       实际版本调整；插件失败不影响主功能（`yunxctl` 与控制 socket 独立可用，见 `scripts/test-control-download.sh`）。

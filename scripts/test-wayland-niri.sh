@@ -91,6 +91,12 @@ if ! niri msg version >/dev/null 2>&1; then
 fi
 
 echo "=== [3] 启动 Noctalia（Wayland shell + 通知守护）" | tee -a "$LOG"
+# 先把插件放进用户本地数据目录（local source root），绕过 path 源导出，直接验证运行时脚本
+PLUGIN_SRC=/workdir/packaging/noctalia-plugin/yunx/desktop
+LOCAL_PLUGIN_ROOT="$HOME/.local/share/noctalia/plugins"
+mkdir -p "$LOCAL_PLUGIN_ROOT/yunx"
+cp -a "$PLUGIN_SRC" "$LOCAL_PLUGIN_ROOT/yunx/desktop"
+echo "本地插件已放置：$(find "$LOCAL_PLUGIN_ROOT" -maxdepth 4 -type f | wc -l) 个文件" | tee -a "$LOG"
 noctalia > /workdir/build/logs/noctalia.log 2>&1 &
 NOCTALIA_PID=$!
 sleep 6
@@ -98,7 +104,7 @@ echo "noctalia alive: $(kill -0 "$NOCTALIA_PID" 2>/dev/null && echo yes || echo 
 OWNER=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner org.freedesktop.Notifications 2>&1 || true)
 echo "notifications owner: $OWNER" | tee -a "$LOG"
 
-echo "=== [3b] Noctalia 插件：lint / 注册源 / 启用 / 推送" | tee -a "$LOG"
+echo "=== [3b] Noctalia 插件：本地目录 + lint / 启用 / 推送" | tee -a "$LOG"
 noctalia plugins lint /workdir/packaging/noctalia-plugin/yunx/desktop 2>&1 | tee -a "$LOG"
 echo "--- 等待 Noctalia IPC 就绪（最多 60s）" | tee -a "$LOG"
 for _ in $(seq 1 60); do
@@ -111,8 +117,15 @@ if grep -q "not running" /tmp/noc-list.log; then
     find "$XDG_RUNTIME_DIR" -maxdepth 3 -type s 2>/dev/null | tee -a "$LOG"
     pgrep -af noctalia | tee -a "$LOG" || true
 fi
-echo "--- source add:" | tee -a "$LOG"
-noctalia msg plugins source add yunx path /workdir/packaging/noctalia-plugin 2>&1 | tee -a "$LOG"
+echo "--- 本地插件是否出现在列表：" | tee -a "$LOG"
+noctalia msg plugins list 2>/dev/null | grep "yunx/desktop" | tee -a "$LOG" || true
+echo "--- enable（本地目录插件）：" | tee -a "$LOG"
+noctalia msg plugins enable yunx/desktop 2>&1 | tee -a "$LOG"
+sleep 3
+echo "--- enable 后列表：" | tee -a "$LOG"
+noctalia msg plugins list 2>/dev/null | grep "yunx/desktop" | tee -a "$LOG" || true
+echo "--- fallback：path 源注册（如本地未生效）：" | tee -a "$LOG"
+noctalia msg plugins source add yunx path /workdir/packaging/noctalia-plugin 2>&1 | tee -a "$LOG" || true
 echo "--- 等待插件索引（path 源后台导出）" | tee -a "$LOG"
 for _ in $(seq 1 30); do
     noctalia msg plugins update yunx >/tmp/noc-update.log 2>&1 || true

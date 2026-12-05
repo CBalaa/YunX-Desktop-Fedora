@@ -6,22 +6,20 @@ version     = "1.0.0"
 plugin_api  = 3
 author      = "YunX-Linux"
 license     = "AGPL-3.0-only"
+icon        = "download"
 description = "YunX 下载状态与窗口控制集成（通过 yunxctl）"
 tags        = ["yunx", "download"]
 
 [[service]]
 id    = "bridge"
-name  = "YunX bridge"
 entry = "bridge.luau"
 
 [[widget]]
 id    = "status"
-name  = "YunX"
 entry = "widget.luau"
 
 [[panel]]
 id     = "downloads"
-name   = "下载与状态"
 entry  = "panel.luau"
 width  = 420
 height = 360
