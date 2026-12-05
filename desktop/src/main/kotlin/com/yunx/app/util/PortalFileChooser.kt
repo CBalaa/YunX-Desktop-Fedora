@@ -109,8 +109,9 @@ object PortalFileChooser {
             parts += quoteKey("directory", "<" + directory.toString() + ">")
         }
         if (filters.isNotEmpty()) {
+            // FileChooser v3 规范：filters = a(sa(us))（名称, [(uint32 类型 0=文件/1=目录, 通配符)])
             val filterList = filters.joinToString(", ") { (name, pattern) ->
-                "('" + escapeVariant(name) + "', ['" + escapeVariant(pattern) + "'])"
+                "('" + escapeVariant(name) + "', [(uint32 0, '" + escapeVariant(pattern) + "')])"
             }
             parts += quoteKey("filters", "<[" + filterList + "]>")
         }
