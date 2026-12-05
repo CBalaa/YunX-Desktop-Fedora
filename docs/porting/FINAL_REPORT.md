@@ -34,7 +34,7 @@
 | Phase 4 JCEF/媒体 | 完成（登录 UI 全链路需真实会话） | JCEF 冒烟：pan.quark.cn 200、Cookie 读写（T-016/T-022）；JavaFX 媒体探测与回退 |
 | Phase 5 桌面集成 | 完成（按宿主能力降级） | 通知/休眠/外部打开/托盘策略（ADR-020/021）；96 单测（T-020） |
 | Phase 6 Niri | 部分完成（嵌套 Niri 会话已验证启动/app-id/通知/退出；完整 niri-session/HiDPI/输入法待验证） | WM_CLASS=`com-yunx-app-MainKt`（T-019）；嵌套 niri+Noctalia 会话（T-024）；`packaging/niri/` |
-| Phase 7 控制接口 | 完成（插件草案未验证） | `yunxctl` 全部命令 + 真实下载入队/暂停/恢复/完成（T-025）；状态/窗口命令（T-018）；Noctalia 插件 lint 通过、源注册可用（T-027，运行时启用待修，KI-011）；`packaging/noctalia-plugin/` 已通过 Noctalia lint/源注册/启用/服务启动/事件推送/面板渲染验证（T-027） |
+| Phase 7 控制接口 | 完成（插件草案未验证） | `yunxctl` 全部命令 + 真实下载入队/暂停/恢复/完成（T-025）；状态/窗口命令（T-018）；Noctalia 插件 lint 通过、源注册可用（T-027，运行时启用待修，KI-011）；`packaging/noctalia-plugin/` 已通过 lint/源注册/启用/服务启动/事件推送/面板与状态栏部件渲染验证（T-027/T-035） |
 | Phase 8 打包 | 完成（安装/卸载已在一次性容器内验证） | tar.gz 230MB + RPM 220MB（T-017）；`.desktop` 与 `appstreamcli validate` 均通过（T-029）；容器内 dnf 安装 → uid1001 启动 → yunxctl → 卸载无残留（T-023）；CI workflow |
 | Phase 9 测试/性能/安全/报告 | 完成 | 96 单测、性能基线（T-021）、日志脱敏与凭证安全加固、本报告 |
 
