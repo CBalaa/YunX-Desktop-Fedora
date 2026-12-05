@@ -126,8 +126,11 @@ object ControlServer {
                 val url = parts.getOrNull(0)?.trim().orEmpty()
                 val saveDir = parts.getOrNull(1)?.trim().orEmpty()
                 if (url.isEmpty()) return "error: missing url"
-                if (!url.startsWith("http://") && !url.startsWith("https://")) {
-                    return "error: only http/https urls are accepted"
+                val isHttp = url.startsWith("http://") || url.startsWith("https://")
+                val isP2P = url.startsWith("magnet:") || url.startsWith("ed2k:")
+                val isTorrentFile = url.endsWith(".torrent", ignoreCase = true) && File(url).isFile
+                if (!isHttp && !isP2P && !isTorrentFile) {
+                    return "error: only http/https, magnet:, ed2k: or existing .torrent file inputs are accepted"
                 }
                 val c = controller ?: return "error: controller not ready"
                 c.addLink(url, saveDir)

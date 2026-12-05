@@ -23,7 +23,7 @@
 | 14 | JCEF 内嵌浏览器 | 下载/解包 Windows natives | `jcef-natives-linux-amd64` 同版本 | 部分已验证（Phase 1：Linux 原生包装载、Chromium 子进程启动；登录页/Cookie 待 Phase 4） | Xvfb 下加载登录页 + Cookie 持久化 |
 | 15 | JavaFX 媒体 | win classifier native | linux classifier + 系统 GStreamer（gtk3/nss 等） | 已移植待验证 | 音乐/视频预览 |
 | 16 | FFmpeg | 内嵌/自带二进制 | 系统 `ffmpeg/ffprobe/ffplay`（ffmpeg-free） | 已验证（检测/合轨路径；在线预览独立 ffplay 窗口） | 合并/转码/预览；缺失降级 |
-| 17 | Gopeed 引擎 | 内置 Windows 二进制/路径 | Linux 二进制与配置路径适配（`gopeed-web-*-linux-amd64`、`bin/gopeed`） | 内核启动已验证（T-028）；应用内引擎链路（HTTP 任务入队/暂停/恢复/完成/哈希）已验证（T-030）；磁力/种子 P2P 任务待真实种子验证 | 下载任务跑通 |
+| 17 | Gopeed 引擎 | 内置 Windows 二进制/路径 | Linux 二进制与配置路径适配（`gopeed-web-*-linux-amd64`、`bin/gopeed`） | 内核启动已验证（T-028）；应用内引擎 HTTP 链路（T-030）与 BT `.torrent`+web seed 链路（T-031）已验证；磁力 tracker/DHT 对等节点场景待真实种子验证 | 下载任务跑通 |
 | 18 | 深色模式 | 注册表 `AppsUseLightTheme` | Portal `color-scheme`/GTK 设置 | 待移植 | 切换系统主题后应用跟随 |
 | 19 | 窗口特效（淡入淡出/圆角） | DWM/Win32 API | 无对应能力（Compose 侧降级，不做伪造） | 降级 | 视觉检查 + 代码路径确认 |
 | 20 | 标题栏（Mica/自绘） | `WindowsTitleBar` | 无 Mica；保持 Compose 默认标题栏/自绘降级 | 降级 | 截图检查 |

@@ -50,7 +50,7 @@ yunxctl status         # 查看是否在运行（JSON）
 ```bash
 yunxctl status                      # JSON 摘要（任务计数/总速度等）
 yunxctl tasks                       # JSON 任务列表（id/name/status/percent/size/done/speed）
-yunxctl add <url> --save-dir <dir>  # 入队下载（仅 http/https），返回 {"id":..,"name":..}
+yunxctl add <url> --save-dir <dir>  # 入队下载（http/https、magnet:、ed2k: 或已存在的 .torrent 路径），返回 {"id":..,"name":..}
 yunxctl pause <id> / resume <id>    # 暂停 / 继续指定任务
 yunxctl pause-all / resume-all      # 全部暂停 / 继续
 yunxctl show                        # 把主窗口还原到前台

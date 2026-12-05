@@ -40,7 +40,10 @@ class ControlServerTest {
             assertEquals("[]", callWithRetry("tasks"))
             assertEquals("error: unknown command", callWithRetry("nope"))
             assertEquals("error: missing task id", callWithRetry("pause abc"))
-            assertEquals("error: only http/https urls are accepted", callWithRetry("add file:///etc/passwd"))
+            assertEquals(
+                "error: only http/https, magnet:, ed2k: or existing .torrent file inputs are accepted",
+                callWithRetry("add file:///etc/passwd")
+            )
             assertEquals("{\"id\":42}", callWithRetry("add https://example.com/a.bin"))
             assertTrue("add 应把 URL 交给控制器", "https://example.com/a.bin" in calls)
         } finally {

@@ -30,7 +30,7 @@
 | Phase 0 环境/基线/审计 | 完成 | `GOAL.md`、`research/`、`AUDIT.md`（748 行、75 项逐条审计） |
 | Phase 1 Linux 构建/启动 | 完成 | 容器内编译通过（1m23s）；89 单测通过；Xvfb 主窗口显示 + 截图；`TEST_REPORT` T-005~T-009 |
 | Phase 2 平台层/XDG/SQLite/凭证/单实例 | 完成（2.1 能力接口随 Phase 5 逐项落地） | XDG 目录落位（T-010）；双实例唤醒通过（T-011）；Secret Service 档位与降级（ADR-018）；89 单测（T-012） |
-| Phase 3 解析/下载/媒体/Gopeed | 完成（HTTP 直链下载/暂停/恢复/断点续传已真实测试；网盘账号链路需用户侧验证） | 系统 ffmpeg/ffplay/ffprobe 探测（T-013）；Gopeed linux 资产（T-014）、官方 v2.0.0 内核启动（T-028）与应用内引擎链路（T-030）；真实 96MB 下载校验 SHA256 + 暂停/恢复（T-025）；99 单测（T-015+） |
+| Phase 3 解析/下载/媒体/Gopeed | 完成（HTTP 直链下载/暂停/恢复/断点续传已真实测试；网盘账号链路需用户侧验证） | 系统 ffmpeg/ffplay/ffprobe 探测（T-013）；Gopeed linux 资产（T-014）、官方 v2.0.0 内核启动（T-028）、应用内 HTTP 链路（T-030）与 BT `.torrent`+web seed 链路（T-031）；真实 96MB 下载校验 SHA256 + 暂停/恢复（T-025）；99 单测（T-015+） |
 | Phase 4 JCEF/媒体 | 完成（登录 UI 全链路需真实会话） | JCEF 冒烟：pan.quark.cn 200、Cookie 读写（T-016/T-022）；JavaFX 媒体探测与回退 |
 | Phase 5 桌面集成 | 完成（按宿主能力降级） | 通知/休眠/外部打开/托盘策略（ADR-020/021）；96 单测（T-020） |
 | Phase 6 Niri | 部分完成（嵌套 Niri 会话已验证启动/app-id/通知/退出；完整 niri-session/HiDPI/输入法待验证） | WM_CLASS=`com-yunx-app-MainKt`（T-019）；嵌套 niri+Noctalia 会话（T-024）；`packaging/niri/` |
@@ -60,8 +60,8 @@
 
 | 工件 | 大小 | SHA256 |
 | --- | --- | --- |
-| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,491,199 B（约 230 MB） | `2a1260315cf99714dd87be7348a97aec00f6ccc04987a9f9add7ca55cb335b10` |
-| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,966,729 B（约 220 MB） | `129b22d0cc3db735cfe3e149640fe47bcb88330f6a41492f5288ff0d0eead075` |
+| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,491,303 B（约 230 MB） | `11429c36246e5df67fbd04acbc78d1ba6224b48821eaccdede8ee5d03ef08139` |
+| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,965,690 B（约 220 MB） | `6fa2217aa72f3327e660ee1b671a85e643de95b2cae9567759f0493660448548` |
 
 说明：工件由 `scripts/package-linux.sh` 在 Fedora 45 容器内构建；`build/dist/` 为本地构建产物（不入库）。
 
@@ -91,7 +91,7 @@ tar xzf yunx-desktop-1.3.4.tar.gz                       # 便携
 7. **原生 Wayland**：Compose/Skiko 1.7.3 无 Wayland AWT 后端，只能经 XWayland（见 research §7）；后续需等 Compose/Skiko 演进。
 8. **应用内自更新在 Linux 禁用**（ADR-022），更新走 dnf；浏览器 Cookie 导入（Phase 4.2 子项）未迁移。
 9. **真实网盘账号解析链路未验证**：下载核心已用 HTTP 直链真实验证（含暂停/恢复/断点续传/哈希校验，T-025），但各网盘解析需要真实账号 Cookie，需用户环境复测。
-10. **Gopeed 磁力/种子 P2P 任务未验证**：应用内引擎链路已用 HTTP 任务真实验证（T-030），但「磁力/种子 → 引擎执行 → 完成落盘」仍需真实种子测试。
+10. **Gopeed BT 经验证、磁力 tracker/DHT 未验证**：应用内引擎 HTTP 链路（T-030）与本地 `.torrent`+web seed 链路（T-031，含暂停/恢复/哈希）均已真实验证；磁力链接依赖 tracker/DHT 对等节点，需真实种子环境复测。
 
 ## 9. Git 变更摘要
 
