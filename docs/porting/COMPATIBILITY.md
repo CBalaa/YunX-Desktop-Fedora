@@ -32,6 +32,7 @@
 | 23 | HiDPI/缩放 | 每显示器 DPI | XWayland 缩放 + Skiko 参数 | 待验证 | 不同缩放比截图 |
 | 24 | 自动更新 | 下载 exe/自更新 | 首版禁用（RPM 由 dnf 更新），显式提示 | 降级/待定 | 设置页行为检查 |
 | 25 | 控制接口/CLI | 无 | `$XDG_RUNTIME_DIR` Unix socket + `yunxctl`（status/tasks/add/pause/resume/pause-all/resume-all/show/open-download-dir/quit/watch；JSON） | 已验证（T-018/T-025：真实下载暂停/恢复/完成 + 任务列表实测通过） | CLI 命令验证 |
+| 27 | 浏览器 Cookie 导入 | Windows DPAPI + Windows 浏览器路径 | Linux：Chromium v10 AES（peanuts）+ Firefox 明文 + XDG/snap 路径 | 离线单测通过（T-032）；真实 Chrome keyring/v20 与真实 profile 待实机 | 实机导入验证 |
 | 26 | Noctalia 插件 | 无 | v5 Luau 插件源（`catalog.toml` + `desktop/`；RPM 装 `/usr/share/yunx/noctalia-plugin/`） | 已验证：lint 通过、源注册/列表、`plugins enable`（3 entries + service 启动）、事件推送 `dispatched 1`、面板渲染与 bridge 轮询（T-027）；状态栏部件待肉眼确认 | 真实桌面 widget/panel 交互 |
 
 ## 降级原则

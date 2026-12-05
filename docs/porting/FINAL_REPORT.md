@@ -60,8 +60,8 @@
 
 | 工件 | 大小 | SHA256 |
 | --- | --- | --- |
-| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,491,303 B（约 230 MB） | `11429c36246e5df67fbd04acbc78d1ba6224b48821eaccdede8ee5d03ef08139` |
-| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,965,690 B（约 220 MB） | `6fa2217aa72f3327e660ee1b671a85e643de95b2cae9567759f0493660448548` |
+| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,491,356 B（约 230 MB） | `3020dd75e8533c039dda2ef37579ec6166f8b2452a7eb2f5f44541c577fd9953` |
+| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,964,101 B（约 220 MB） | `c52608a396494798ed504f5757f8ec73c439270941ab657bfb5307a1911cdd2a` |
 
 说明：工件由 `scripts/package-linux.sh` 在 Fedora 45 容器内构建；`build/dist/` 为本地构建产物（不入库）。
 
@@ -89,7 +89,7 @@ tar xzf yunx-desktop-1.3.4.tar.gz                       # 便携
 5. **JCEF 沙箱**：构建/运行未主动关闭沙箱；容器测试环境缺少 setuid sandbox 辅助时可能受限（不影响本报告已验证的冒烟链路）。
 6. **Noctalia 插件草案未验证**：需真实 Noctalia 执行 `noctalia plugins lint` 并启用；失败不影响主功能。
 7. **原生 Wayland**：Compose/Skiko 1.7.3 无 Wayland AWT 后端，只能经 XWayland（见 research §7）；后续需等 Compose/Skiko 演进。
-8. **应用内自更新在 Linux 禁用**（ADR-022），更新走 dnf；浏览器 Cookie 导入（Phase 4.2 子项）未迁移。
+8. **应用内自更新在 Linux 禁用**（ADR-022），更新走 dnf；浏览器 Cookie 导入已迁移到 Linux（Chromium v10 peanuts / Firefox 明文，T-032），但缺乏真实浏览器 profile/keyring 验证；Chrome v20 应用绑定加密仍无法解密。
 9. **真实网盘账号解析链路未验证**：下载核心已用 HTTP 直链真实验证（含暂停/恢复/断点续传/哈希校验，T-025），但各网盘解析需要真实账号 Cookie，需用户环境复测。
 10. **Gopeed BT 经验证、磁力 tracker/DHT 未验证**：应用内引擎 HTTP 链路（T-030）与本地 `.torrent`+web seed 链路（T-031，含暂停/恢复/哈希）均已真实验证；磁力链接依赖 tracker/DHT 对等节点，需真实种子环境复测。
 

@@ -2,8 +2,15 @@ package com.yunx.app.util
 
 import com.sun.jna.platform.win32.Crypt32Util
 import com.yunx.app.AppContext
+import com.yunx.app.platform.Platform
 import java.io.File
+import java.security.MessageDigest
 import java.sql.DriverManager
+import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * 一键从本机浏览器导入网盘登录 Cookie（方案 A）。
@@ -45,6 +52,7 @@ object BrowserCookieImporter {
 
     /** 发现本机已安装浏览器的 Cookie 库目录（存在 cookies 文件才算） */
     fun discoverBrowsers(): List<BrowserInfo> {
+        if (Platform.isLinux) return discoverLinuxBrowsers()
         val local = System.getenv("LOCALAPPDATA")?.let { File(it) } ?: return emptyList()
         val roaming = System.getenv("APPDATA")?.let { File(it) } ?: return emptyList()
         val out = mutableListOf<BrowserInfo>()
@@ -70,7 +78,7 @@ object BrowserCookieImporter {
         )
         for ((name, roots) in chromiumCandidates) {
             val existing = roots.filter { root ->
-                root.isDirectory && File(root, "Network\\Cookies").exists()
+                root.isDirectory && cookiesFileFor(root).isFile
             }
             if (existing.isNotEmpty()) {
                 out += BrowserInfo("chromium-$name", name, Kind.CHROMIUM, existing)
@@ -89,6 +97,36 @@ object BrowserCookieImporter {
         return out
     }
 
+    /** Linux 浏览器发现：Chromium 系在 `$XDG_CONFIG_HOME/<browser>/<Profile>/Network/Cookies`，Firefox 在 `~/.mozilla/firefox/<profile>/cookies.sqlite`（含 snap 路径） */
+    private fun discoverLinuxBrowsers(): List<BrowserInfo> {
+        val home = File(System.getProperty("user.home"))
+        val config = System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }?.let(::File) ?: File(home, ".config")
+        val chromiumCandidates = listOf(
+            "Google Chrome" to "google-chrome",
+            "Chromium" to "chromium",
+            "Microsoft Edge" to "microsoft-edge",
+            "Brave" to "BraveSoftware/Brave-Browser",
+            "Vivaldi" to "vivaldi",
+            "Opera" to "opera",
+            "Yandex Browser" to "yandex-browser"
+        )
+        val out = mutableListOf<BrowserInfo>()
+        for ((name, relative) in chromiumCandidates) {
+            val root = File(config, relative)
+            if (!root.isDirectory) continue
+            val profiles = root.listFiles { f -> f.isDirectory && cookiesFileFor(f).isFile }?.toList() ?: emptyList()
+            if (profiles.isNotEmpty()) out += BrowserInfo("chromium-$name", name, Kind.CHROMIUM, profiles)
+        }
+        val firefoxRoots = listOf(
+            File(home, ".mozilla/firefox"),
+            File(home, "snap/firefox/common/.mozilla/firefox")
+        )
+        val firefoxProfiles = firefoxRoots.filter { it.isDirectory }.flatMap { root ->
+            root.listFiles { f -> f.isDirectory && File(f, "cookies.sqlite").isFile }?.toList() ?: emptyList()
+        }
+        if (firefoxProfiles.isNotEmpty()) out += BrowserInfo("firefox", "Firefox", Kind.FIREFOX, firefoxProfiles)
+        return out
+    }
     /** 从指定浏览器导入指定平台的 Cookie；未找到返回 null */
     fun importFrom(browser: BrowserInfo, domains: List<String>): FoundCookies? =
         when (browser.kind) {
@@ -100,7 +138,7 @@ object BrowserCookieImporter {
 
     private fun importChromium(browser: BrowserInfo, domains: List<String>): FoundCookies? {
         for (root in browser.profileDirs) {
-            val cookiesFile = File(root, "Network\\Cookies")
+            val cookiesFile = cookiesFileFor(root)
             if (!cookiesFile.exists()) continue
             val copy = File(AppContext.cacheDir, "browser-cookies-${System.nanoTime()}.db")
             try {
@@ -127,8 +165,9 @@ object BrowserCookieImporter {
                 st.executeQuery().use { rs ->
                     val pairs = mutableListOf<String>()
                     while (rs.next()) {
+                        val hostKey = rs.getString(1)
                         val name = rs.getString(2)
-                        val value = decryptChromiumValue(rs.getBytes(3)) ?: continue
+                        val value = decryptChromiumValue(rs.getBytes(3), hostKey) ?: continue
                         if (name.isNotBlank()) pairs += "$name=$value"
                     }
                     if (pairs.isEmpty()) return null
@@ -144,7 +183,7 @@ object BrowserCookieImporter {
      * - "v20" 前缀（应用绑定加密，Chrome 127+）→ 返回 null（无法解密，跳过后整体提示）；
      * - 无前缀（个别旧版）→ 直接按 DPAPI 尝试。
      */
-    private fun decryptChromiumValue(bytes: ByteArray): String? {
+    private fun decryptChromiumValue(bytes: ByteArray, hostKey: String): String? {
         if (bytes.size < 3) return null
         var offset = 0
         if (bytes[0] == 'v'.code.toByte() &&
@@ -157,11 +196,35 @@ object BrowserCookieImporter {
             offset = 3
         }
         val payload = if (offset > 0) bytes.copyOfRange(offset, bytes.size) else bytes
+        if (Platform.isLinux) return decryptChromiumLinux(payload, hostKey)
         return runCatching {
             val plain = Crypt32Util.cryptUnprotectData(payload)
             String(plain, Charsets.UTF_8)
         }.getOrNull()
     }
+
+    /**
+     * Linux Chromium v10：AES-128-CBC，PBKDF2-HMAC-SHA1(password="peanuts", salt="saltysalt", 1 轮, 128 bit)，
+     * IV 为 16 个空格；明文前 32 字节是 SHA-256(host_key) 校验前缀（新版 Chrome），需要去掉。
+     * v20（应用绑定 AES-GCM）已在调用方跳过。
+     */
+    private fun decryptChromiumLinux(payload: ByteArray, hostKey: String): String? = runCatching {
+        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1")
+            .generateSecret(PBEKeySpec("peanuts".toCharArray(), "saltysalt".toByteArray(), 1, 128)).encoded
+        val iv = ByteArray(16) { ' '.code.toByte() }
+        val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
+        val plain = cipher.doFinal(payload)
+        val digest = MessageDigest.getInstance("SHA-256").digest(hostKey.toByteArray(Charsets.UTF_8))
+        val body = if (plain.size > 32 && plain.copyOfRange(0, 32).contentEquals(digest)) {
+            plain.copyOfRange(32, plain.size)
+        } else {
+            plain
+        }
+        String(body, Charsets.UTF_8)
+    }.getOrNull()
+
+    private fun cookiesFileFor(root: File): File = File(File(root, "Network"), "Cookies")
 
     // ---------- Firefox ----------
 

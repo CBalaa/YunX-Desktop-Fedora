@@ -57,6 +57,7 @@
 ## Phase 4 JCEF 浏览器、账号登录与媒体渲染
 - [x] JCEF linux-amd64 原生库装载（maven 原生包由 jcefmaven 从 classpath 安装；发布包仍需 Phase 8 打 tar.gz）
 - [x] 浏览器与 Cookie 链路验证（冒烟测试：加载 pan.quark.cn 200、Cookie 读取/写入回环、13 条 Cookie）
+- [x] 浏览器 Cookie 导入 Linux 迁移：Chromium v10（AES peanuts + SHA256 host 前缀）、Firefox 明文、XDG/snap 路径发现；离线单测 T-032（真实 Chrome keyring/v20 与真实 profile 待实机）
 - [~] JCEF 沙箱与安全参数（Linux 沙箱参数待 Phase 4.3 复核；冒烟运行未关闭沙箱）
 - [~] JavaFX 媒体：linux classifier 已接入；FFmpeg 4.x 兼容库缺失时自动回退 ffplay 并提示（Phase 4.4 探测已完成）
 
