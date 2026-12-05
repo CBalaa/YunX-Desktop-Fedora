@@ -39,7 +39,8 @@ noctalia msg plugins source remove yunx
 - [x] `noctalia msg plugin yunx/desktop:bridge all state ...` 返回 `ok: dispatched 1`（事件已派发到服务）；
 - [x] 面板渲染已验证（`panel-toggle yunx/desktop:downloads` → `ok`，截图 `build/logs/noctalia-panel-shot.png` 显示标题/状态/按钮）；
 - [x] bridge 服务每秒轮询 `yunxctl status --format tsv` 并发布到 `noctalia.state`（日志 `bridge got stdout`）；
-- [x] 状态栏部件已在嵌套会话验证（`config-set bar.default.end` 加入 `yunx/desktop:status`，截图显示 `YunX ●` 部件，T-035）；点击交互仍待真人操作确认；
+- [x] 状态栏部件已在嵌套会话验证（`config-set bar.default.end` 加入 `yunx/desktop:status`，截图显示 `YunX ●` 部件，T-035）；
+- [x] 部件事件路径已验证：`msg plugin yunx/desktop:status all show` → `dispatched 1` → widget onIpc 执行 `yunxctl show` 并切回应用焦点（T-039）；真实鼠标点击仍待真人确认；
 - [ ] Noctalia 版本演进后需重跑 lint 与启用流程（`plugin_api` 门控会随版本变化）。
 
 ## 关键约定（踩坑记录）

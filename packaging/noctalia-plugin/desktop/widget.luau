@@ -19,5 +19,11 @@ function update()
 end
 
 function onIpc(event, payload)
+  if event == "show" then
+    noctalia.runAsync("yunxctl show", function(_result)
+      noctalia.log("[yunx] widget show triggered")
+    end)
+    return "ok"
+  end
   return "ok"
 end

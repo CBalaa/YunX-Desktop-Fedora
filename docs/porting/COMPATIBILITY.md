@@ -35,7 +35,7 @@
 | 29 | 窗口唤醒/单实例 | Win32 SetForegroundWindow + X11 toFront | Linux：AWT toFront/requestFocus + **Niri IPC `niri msg action focus-window`**（按 app_id 匹配） | 嵌套 Niri 会话实测（T-038）；其他合成器仍走 AWT | 实机 niri-session |
 | 28 | 文件选择器 | Windows COM 原生对话框 | Linux：XDG Portal FileChooser（gdbus 客户端）+ Swing/AWT 回退 | Portal 协议 mock 测试通过（T-036）；真实 portal gtk 后端在无 systemd/PipeWire 容器内无法创建对话框（T-037 环境限制，需实机复测） | 实机文件选择验证 |
 | 27 | 浏览器 Cookie 导入 | Windows DPAPI + Windows 浏览器路径 | Linux：Chromium v10 AES（peanuts）+ Firefox 明文 + XDG/snap 路径 | 离线单测（T-032）、真实 Chromium 158 数据库端到端（T-033）与 Secret Service（Chrome Safe Storage）分支（T-034）通过；Chrome v20 应用绑定加密仍不支持 | 实机导入验证 |
-| 26 | Noctalia 插件 | 无 | v5 Luau 插件源（`catalog.toml` + `desktop/`；RPM 装 `/usr/share/yunx/noctalia-plugin/`） | 已验证：lint、源注册/列表、`plugins enable`（3 entries + service）、事件推送 `dispatched 1`、面板渲染、bridge 轮询（T-027）与**状态栏部件渲染**（T-035，截图证据） | 真实桌面 widget/panel 交互 |
+| 26 | Noctalia 插件 | 无 | v5 Luau 插件源（`catalog.toml` + `desktop/`；RPM 装 `/usr/share/yunx/noctalia-plugin/`） | 已验证：lint、源注册/列表、`plugins enable`（3 entries + service）、事件推送、面板渲染、bridge 轮询（T-027）、**状态栏部件渲染**（T-035）与**部件事件触发应用唤醒**（T-039）；真实鼠标点击待真人确认 | 真实桌面 widget/panel 交互 |
 
 ## 降级原则
 

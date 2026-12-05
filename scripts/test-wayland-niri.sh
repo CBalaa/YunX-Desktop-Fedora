@@ -243,6 +243,12 @@ if [ -n "$TERM_ID" ]; then
     python3 /workdir/scripts/yunxctl show 2>&1 | tee -a "$LOG" || true
     sleep 2
     echo "yunxctl show 后 focused=$(niri msg --json focused-window | head -c 400)" | tee -a "$LOG"
+    echo "--- 插件 onIpc 事件触发 show（模拟点击）" | tee -a "$LOG"
+    niri msg action focus-window --id "$TERM_ID" | tee -a "$LOG"
+    sleep 1
+    noctalia msg plugin yunx/desktop:status all show 2>&1 | tee -a "$LOG" || true
+    sleep 2
+    echo "插件 show 事件后 focused=$(niri msg --json focused-window | head -c 400)" | tee -a "$LOG"
 else
     echo "警告：alacritty 未创建窗口，跳过聚焦验证" | tee -a "$LOG"
     tail -20 /tmp/alacritty.log | tee -a "$LOG" || true
@@ -261,6 +267,7 @@ fail() { echo "断言失败：$1" | tee -a "$LOG"; OK=0; }
 grep -q "app_id.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "niri 未识别 app-id=com-yunx-app-MainKt"
 grep -q "0 errors, 0 warnings" /workdir/build/logs/wayland-niri-test.log || fail "Noctalia 插件 lint 未通过"
 grep -q "yunxctl show 后 focused=.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "niri IPC 聚焦未切回应用窗口"
+grep -q "插件 show 事件后 focused=.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "插件 onIpc show 事件未聚焦应用"
 grep -q "notifications owner: (true,)" /workdir/build/logs/wayland-niri-test.log || fail "Noctalia 通知守护未注册 org.freedesktop.Notifications"
 grep -q "running.*true" /workdir/build/logs/wayland-niri-test.log || fail "yunxctl status 未返回 running:true"
 grep -q "app alive after quit: no" /workdir/build/logs/wayland-niri-test.log || fail "应用未按 yunxctl quit 退出"
