@@ -130,6 +130,19 @@ noctalia msg plugin yunx/desktop:bridge all state "42	download" 2>&1 | tee -a "$
 sleep 2
 echo "--- noctalia 日志中的插件相关行:" | tee -a "$LOG"
 grep -i -E "plugin|yunx" /workdir/build/logs/noctalia.log 2>/dev/null | tail -25 | tee -a "$LOG"
+    echo "--- 等待导出完成（parse 错误在 enable 后约 40s 出现）" | tee -a "$LOG"
+sleep 20
+echo "--- noctalia 数据/状态目录中的插件文件:" | tee -a "$LOG"
+find "$HOME/.local/share/noctalia" "$HOME/.local/state/noctalia" -maxdepth 6 -name "plugin.toml" 2>/dev/null | tee -a "$LOG"
+find "$HOME/.local/share/noctalia/plugins" -maxdepth 5 2>/dev/null | head -40 | tee -a "$LOG" || true
+echo "--- 导出后的 plugin.toml 头部:" | tee -a "$LOG"
+for f in $(find "$HOME/.local/share/noctalia" -maxdepth 6 -name "plugin.toml" 2>/dev/null | head -2); do
+    echo "==== $f" | tee -a "$LOG"
+    head -25 "$f" 2>&1 | tee -a "$LOG" || true
+done
+echo "--- noctalia.log 最后 25 行:" | tee -a "$LOG"
+tail -25 /workdir/build/logs/noctalia.log 2>/dev/null | sed -e "s/\x1b\[[0-9;]*m//g" | tee -a "$LOG"
+
 
 echo "=== [4] X11 接入（niri 26.04 自带 Xwayland，监听 :0）" | tee -a "$LOG"
 for _ in $(seq 1 30); do [ -S /tmp/.X11-unix/X0 ] && break; sleep 1; done
