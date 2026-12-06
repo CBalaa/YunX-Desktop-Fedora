@@ -46,7 +46,7 @@
 - [x] SQLite 官方跨平台驱动验证（Phase 1 单测已覆盖）
 - [x] Linux 凭证保护：STRICT 档 Linux 用 Secret Service（`ss:v1`，`secret-tool`/`gdbus` 探测；密钥环不可用则禁用该档），普通档本机派生密钥（ADR-018）
 - [x] 单实例机制（Linux 文件锁 + 本地 socket 唤醒，ADR-017）；Niri 下 `niri msg action focus-window` 聚焦主窗口（T-038）
-- [x] 通知/托盘（SNI）/文件选择器（Portal+回退）/剪贴板/保持唤醒等系统服务（主题系统级同步为增强项未实现）
+- [x] 通知/托盘（SNI）/文件选择器（Portal+回退）/剪贴板/保持唤醒等系统服务（主题启动时系统同步已实现，热更新未实现）
 
 ## Phase 3 网盘解析与下载核心移植
 - [x] 解析器逻辑复用验证（既有 VideoLinkParser/ShareLinkParser/StarSeaApi 等单测在 Linux 通过；真实网络/账号链路待用户侧验证）
@@ -68,7 +68,7 @@
 - [x] 剪贴板：AWT 系统剪贴板（X11/XWayland 可用），复制链接/粘贴链路沿用上游实现
 - [x] Freedesktop 通知（`notify-send`，开始/结束各一次；缺失或无会话总线时降级，ADR-021）
 - [x] 托盘：Linux 实现 SNI（StatusNotifierItem + DBusMenu，python3-dbus helper）；Noctalia watcher 注册 + Activate 唤起应用已验证（T-040）；helper 不可用时无托盘降级（ADR-020）
-- [~] 主题：应用内深浅色/主题跟随设置正常；系统级深浅色同步（Portal `color-scheme`）未实现，列后续增强
+- [x] 主题：应用内深浅色/主题跟随设置正常；Linux 启动时经 Portal Settings `color-scheme` 同步系统深浅色（读取失败回退、单测覆盖解析；热更新未实现）
 - [~] 生命周期：阻止休眠（`systemd-inhibit`）、正常退出清理（WAL/JCEF）已验证；关闭窗口不隐藏（ADR-020，未提供"隐藏到托盘继续下载"）
 
 ## Phase 6 Niri 专项适配

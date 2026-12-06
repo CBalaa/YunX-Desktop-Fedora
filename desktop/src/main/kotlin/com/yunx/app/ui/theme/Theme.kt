@@ -106,6 +106,9 @@ fun ComposeEmptyActivityTheme(
         else ->
             if (com.yunx.app.util.WindowsTitleBar.isWindows) {
                 com.yunx.app.util.WindowsTitleBar.systemIsDarkMode()
+            } else if (com.yunx.app.platform.Platform.isLinux) {
+                // Linux：用 XDG Portal Settings 的 color-scheme 同步系统深浅色（读不到时回退组合默认）
+                com.yunx.app.util.LinuxColorScheme.systemPrefersDark() ?: darkTheme
             } else {
                 darkTheme
             }

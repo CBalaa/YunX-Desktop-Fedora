@@ -1,13 +1,13 @@
 # Release Gate 报告
 
-- 时间：2026-12-06T00:20:25+00:00
+- 时间：2026-12-06T00:28:57+00:00
 - 分支：port/linux-x86_64
-- 提交：8a43d59ba383a9a0358f2831f15d979274d63099
-- 工作区非 .gitignore 变更数：2
+- 提交：c18901347c25d1383756f5c6c763f998082cbe1b
+- 工作区非 .gitignore 变更数：9
 
 ## 1. 工件存在性与 SHA256
-- build/dist/yunx-desktop-1.3.4.tar.gz: 240519746 B  5e38284e13cf4415b7cfd223f65a53cf7846143ebf21705e7c8f67063d702646
-- build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm: 229986781 B  8da0897ed59d645b3ae16534d291d6971e705ca724553cb167f2c035eeeee08d
+- build/dist/yunx-desktop-1.3.4.tar.gz: 240526481 B  280888aa4030c0c6d1d6b836da975d3f36b3434ac0d92b3ff08984fba4ad910f
+- build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm: 229993105 B  5b2bc238b98e91bbde563e3a55df1ab971e693dee5ebfb073f6328619a18f0ec
 
 ## 2. RPM 内容
 - RPM 文件条目：238
@@ -47,7 +47,7 @@ Starting a Gradle Daemon, 3 busy and 1 incompatible and 7 stopped Daemons could 
 > Task :desktop:testClasses UP-TO-DATE
 > Task :desktop:test UP-TO-DATE
 
-BUILD SUCCESSFUL in 8s
+BUILD SUCCESSFUL in 9s
 9 actionable tasks: 9 up-to-date
 [yunx] 测试日志：/home/chh/gitprojects/YunX-Desktop/build/logs/test-linux.log
 - 单测：通过（详见 build/logs/test-linux.log）
