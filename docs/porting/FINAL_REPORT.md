@@ -91,7 +91,7 @@ tar xzf yunx-desktop-1.3.4.tar.gz                       # 便携
 7. **原生 Wayland**：Compose/Skiko 1.7.3 无 Wayland AWT 后端，只能经 XWayland（见 research §7）；后续需等 Compose/Skiko 演进。
 8. **应用内自更新在 Linux 禁用**（ADR-022），更新走 dnf；浏览器 Cookie 导入已迁移到 Linux 并通过真实 Chromium 158 数据库端到端验证（T-032/T-033）；Chrome Safe Storage keyring 口令分支已用 gnome-keyring 真实验证（T-034）；Chrome v20 应用绑定加密仍无法解密。
 9. **真实网盘账号解析链路未验证**：下载核心已用 HTTP 直链真实验证（含暂停/恢复/断点续传/哈希校验，T-025），但各网盘解析需要真实账号 Cookie，需用户环境复测。
-10. **Gopeed BT 经验证、磁力 tracker/DHT 未验证**：应用内引擎 HTTP 链路（T-030）与本地 `.torrent`+web seed 链路（T-031，含暂停/恢复/哈希）均已真实验证；磁力链接依赖 tracker/DHT 对等节点，需真实种子环境复测。
+10. **Gopeed BT 经验证、磁力 tracker/DHT 未验证**：应用内引擎 HTTP 链路（T-030）与本地 `.torrent`+web seed 链路（T-031，含暂停/恢复/哈希）均已真实验证；公开 magnet DHT/tracker 探测在容器网络 60s 无 metadata/进度（T-041 环境限制），需真实种子/网络复测；实机步骤见 `docs/porting/REAL_ENV_CHECKLIST.md`。
 
 ## 9. Git 变更摘要
 
@@ -107,5 +107,6 @@ tar xzf yunx-desktop-1.3.4.tar.gz                       # 便携
 ## 10. 结论
 
 - Linux x86_64（Fedora 45 目标）移植达到 plan 的 M0–M3 与 M4 的可交付形态：可构建、可启动、核心下载/JCEF 链路在容器内实测可用、可打出 tar.gz 与 RPM、提供 `yunxctl` 控制接口，且 Windows 构建路径未被破坏（依赖/任务按平台条件选择）。
-- 剩余工作集中在"完整 niri-session 桌面会话验证"（Portal 原生选择器、输入法、HiDPI、真实 GPU）、**真实网盘账号解析链路**、可选增强（系统深浅色同步、Noctalia 插件实测、包体裁剪）与 Phase 4.2 的浏览器 Cookie 导入迁移。
-- 所有结论均有 `docs/porting/TEST_REPORT.md` 的 T-xxx 证据与 `build/logs/` 原始日志；失败记录（F-001~F-004）保留修复结论，可复跑。
+- 容器内已验证：Portal 原生文件选择器真实端到端（T-037）、Noctalia 插件面板/状态栏/事件（T-027/T-035/T-039）、Niri IPC 窗口唤醒（T-038）、SNI 托盘注册（T-040）。
+- 剩余工作集中在"完整 niri-session 桌面会话验证"（输入法、HiDPI、真实 GPU）、**真实网盘账号解析链路**、SNI 图标视觉/鼠标点击、公开磁力 DHT/tracker（T-041 容器网络限制）与 Phase 4.2 的浏览器 Cookie 导入迁移。
+- 实机验收按 `docs/porting/REAL_ENV_CHECKLIST.md` 逐项执行并回填 TEST_REPORT；所有容器内结论均有 `docs/porting/TEST_REPORT.md` 的 T-xxx 证据与 `build/logs/` 原始日志，失败记录（F-001~F-004）保留修复结论，可复跑。
