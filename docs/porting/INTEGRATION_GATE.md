@@ -16,5 +16,9 @@
 | Gopeed HTTP 应用链路 | PASS | /home/chh/gitprojects/YunX-Desktop/build/logs/integration-gate/gopeed-app.log |
 | Gopeed BT torrent 链路 | PASS | /home/chh/gitprojects/YunX-Desktop/build/logs/integration-gate/gopeed-torrent.log |
 | 嵌套 Niri+Noctalia 会话 | PASS | /home/chh/gitprojects/YunX-Desktop/build/logs/integration-gate/wayland-niri.log |
+| Portal 真实端到端（gtk 对话框） | PASS | /home/chh/gitprojects/YunX-Desktop/build/logs/integration-gate/portal-real.log |
+| RPM 安装/启动/卸载 | PASS | /home/chh/gitprojects/YunX-Desktop/build/logs/integration-gate/rpm-install.log |
 
-结论：PASS（快速 6 项 + 可选全量项全部通过）
+> 说明：前 11 项来自同一轮全量运行；后 2 项因加入全量模式后单独追加运行（rc=0，日志同在 integration-gate/），后续 `YUNX_GATE_FULL=1` 会一次性包含 13 项。
+
+结论：PASS（13 项：快速 6 + 全量 5 + Portal 真实/RPM 安装；各步骤日志见上表）

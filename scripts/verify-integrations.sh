@@ -47,6 +47,8 @@ if [ "${YUNX_GATE_FULL:-0}" = "1" ]; then
     run_step "Gopeed HTTP 应用链路" "$YUNX_ROOT/scripts/test-gopeed-app.sh" "gopeed-app.log"
     run_step "Gopeed BT torrent 链路" "$YUNX_ROOT/scripts/test-gopeed-torrent.sh" "gopeed-torrent.log"
     run_step "嵌套 Niri+Noctalia 会话" "$YUNX_ROOT/scripts/test-wayland-niri.sh" "wayland-niri.log"
+    run_step "Portal 真实端到端（gtk 对话框）" "$YUNX_ROOT/scripts/test-portal-real.sh" "portal-real.log"
+    run_step "RPM 安装/启动/卸载" "$YUNX_ROOT/scripts/test-rpm-install.sh" "rpm-install.log"
 fi
 
 say ""

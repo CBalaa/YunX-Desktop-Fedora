@@ -67,7 +67,7 @@
 
 发布门禁：`scripts/verify-release.sh` 校验工件 SHA256、RPM 内容、desktop/AppStream、单测与日志卫生，本次 **PASS**（报告：`docs/porting/RELEASE_GATE.md`，原始日志 `build/logs/release-gate.log`）。
 
-集成门禁：`scripts/verify-integrations.sh` 快速 6 项 + 全量项（`YUNX_GATE_FULL=1`：控制接口、真实下载/暂停/续传、Gopeed HTTP、Gopeed BT torrent、嵌套 Niri+Noctalia 会话）本次 **PASS（11/11）**（报告：`docs/porting/INTEGRATION_GATE.md`）。
+集成门禁：`scripts/verify-integrations.sh` 快速 6 项 + 全量项（`YUNX_GATE_FULL=1`：控制接口、真实下载/暂停/续传、Gopeed HTTP、Gopeed BT torrent、嵌套 Niri+Noctalia 会话、Portal 真实端到端、RPM 安装）本次 **PASS（13/13）**（报告：`docs/porting/INTEGRATION_GATE.md`）。
 
 ## 7. 安装 / 启动 / 卸载
 
