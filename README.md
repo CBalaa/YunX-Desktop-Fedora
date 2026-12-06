@@ -4,7 +4,7 @@
 
 # 云析桌面版 · YunX-Desktop
 
-**粘贴分享链接，直接高速下载 —— 云析 YunX 官方 Windows 桌面版**
+**粘贴分享链接，直接高速下载 —— 云析 YunX 桌面版（本仓库为 Fedora + Niri Linux 适配分支）**
 
 网盘：夸克 / UC / 迅雷 / 百度 / 139 / 123 / 115 / 光鸭 / 蓝奏云 / 蓝奏云优享版；
 视频：哔哩哔哩 / 小红书 / 抖音 / 微博 / 快手 / AcFun / Pixiv；另支持磁力 / BT 种子 / ed2k 等 P2P 链接。
@@ -17,7 +17,7 @@ Range 分片并发 + 断点续传，B 站高清自动合轨。
 [![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?style=flat-square\&logo=kotlin\&logoColor=white)](https://kotlinlang.org/)
 [![Compose](https://img.shields.io/badge/Compose%20Multiplatform-Desktop-4285F4?style=flat-square\&logo=jetpackcompose\&logoColor=white)](https://www.jetbrains.com/lp/compose-multiplatform/)
 
-[下载最新版](https://github.com/tidain/YunX-Desktop/releases/latest) · [功能](docs/FEATURES.md) · [使用](docs/USAGE.md) · [浏览器插件](#浏览器插件) · [构建](docs/BUILD.md) · [常见问题](#常见问题) · [与安卓版差异](docs/UPSTREAM-DIFF.md)
+[下载 Fedora RPM](https://github.com/CBalaa/YunX-Desktop-Fedora/releases/latest) · [功能](docs/FEATURES.md) · [使用](docs/USAGE.md) · [浏览器插件](#浏览器插件) · [构建](docs/BUILD.md) · [常见问题](#常见问题) · [与安卓版差异](docs/UPSTREAM-DIFF.md)
 
 </div>
 
@@ -28,6 +28,33 @@ Range 分片并发 + 断点续传，B 站高清自动合轨。
 
 > **本项目使用 AGPL-3.0 开源协议。** 与安卓版 [CYQawa/YunX](https://github.com/CYQawa/YunX)
 > 同属云析项目；若你使用了本项目的代码，请同样以 AGPL-3.0 开放源代码。
+
+## Fedora + Niri 适配版（本仓库）
+
+本仓库是云析桌面版 Linux 移植分支，目标环境为 **Fedora 45 x86_64 + Niri（Wayland/XWayland）+ Noctalia**，提供 rpm / tar.gz 两种形式；上游 Windows 版本与发布仍见 [tidain/YunX-Desktop](https://github.com/tidain/YunX-Desktop)。
+
+- **桌面解耦**：通知走 Freedesktop Notifications，文件选择器走 XDG Portal，托盘走 SNI（StatusNotifierItem + DBusMenu），休眠抑制走 systemd-inhibit，控制接口走 Unix socket（`yunxctl`）。
+- **Niri 适配**：app-id/WM_CLASS 对齐、Niri IPC 窗口唤醒、启动器注入 `_JAVA_AWT_WM_NONREPARENTING=1` 修复 XWayland 平铺窗口黑边/布局不同步（T-048）。
+- **Noctalia 集成**：标准通知 + SNI 托盘 + 可选 [Noctalia 插件](packaging/noctalia-plugin/README.md)（面板与状态栏部件）。
+
+### 实机效果
+
+| 真实 Fedora + Niri 会话中的应用界面 | Niri + Noctalia 集成（通知 / 插件面板 / 状态栏） |
+| :---: | :---: |
+| <img src="docs/porting/evidence/real-fedora-niri.png" width="430" alt="Fedora + Niri 实机界面" /> | <img src="docs/porting/evidence/noctalia-desktop.png" width="430" alt="Niri + Noctalia 集成" /> |
+
+> 截图来自 Fedora + Niri 会话与嵌套 Niri+Noctalia 测试；RPM 安装、启动、退出与桌面集成验证记录见 [TEST_REPORT](docs/porting/TEST_REPORT.md)。剩余真实网盘账号/完整 niri-session 验收项见 [实机验收清单](docs/porting/REAL_ENV_CHECKLIST.md)。
+
+### 安装（Fedora 45）
+
+从 [Releases](https://github.com/CBalaa/YunX-Desktop-Fedora/releases/latest) 下载 x86_64 RPM 后：
+
+```bash
+sudo dnf install ./yunx-desktop-1.3.4-1.fc45.x86_64.rpm
+yunx-desktop
+```
+
+便携版解压 `yunx-desktop-1.3.4.tar.gz` 后运行 `app/bin/yunx-desktop`。卸载：`sudo dnf remove yunx-desktop`。Linux 构建与本地测试见 [docs/BUILD.md](docs/BUILD.md)。
 
 ## 简介
 
