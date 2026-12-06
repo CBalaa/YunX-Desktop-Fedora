@@ -32,11 +32,11 @@
 | Phase 2 平台层/XDG/SQLite/凭证/单实例 | 完成（2.1 能力接口随 Phase 5 逐项落地） | XDG 目录落位（T-010）；双实例唤醒通过（T-011）；Secret Service 档位与降级（ADR-018）；89 单测（T-012） |
 | Phase 3 解析/下载/媒体/Gopeed | 完成（HTTP 直链下载/暂停/恢复/断点续传已真实测试；网盘账号链路需用户侧验证） | 系统 ffmpeg/ffplay/ffprobe 探测（T-013）；Gopeed linux 资产（T-014）、官方 v2.0.0 内核启动（T-028）、应用内 HTTP 链路（T-030）与 BT `.torrent`+web seed 链路（T-031）；真实 96MB 下载校验 SHA256 + 暂停/恢复（T-025）；99 单测（T-015+） |
 | Phase 4 JCEF/媒体 | 完成（登录 UI 全链路需真实会话） | JCEF 冒烟：pan.quark.cn 200、Cookie 读写（T-016/T-022）；JavaFX 媒体探测与回退 |
-| Phase 5 桌面集成 | 完成（按宿主能力降级；Portal 文件选择器已真实验证） | 通知/休眠/外部打开/托盘策略（ADR-020/021）；XDG Portal FileChooser 真实端到端（T-036/T-037）+ 持久 D-Bus helper + 回退；SNI 托盘（T-040）；系统深浅色同步（T-042）；Niri IPC 窗口唤醒（T-038）；116 单测 |
+| Phase 5 桌面集成 | 完成（按宿主能力降级；Portal 文件选择器已真实验证） | 通知/休眠/外部打开/托盘策略（ADR-020/021）；XDG Portal FileChooser 真实端到端（T-036/T-037）+ 持久 D-Bus helper + 回退；SNI 托盘（T-040）；系统深浅色同步（T-042）；Niri IPC 窗口唤醒（T-038）；118 单测 |
 | Phase 6 Niri | 部分完成（嵌套 Niri 会话已验证启动/app-id/通知/退出；完整 niri-session/HiDPI/输入法待验证） | WM_CLASS=`com-yunx-app-MainKt`（T-019）；嵌套 niri+Noctalia 会话（T-024）；`packaging/niri/` |
 | Phase 7 控制接口 | 完成 | `yunxctl` 全部命令 + 真实下载入队/暂停/恢复/完成（T-025）；状态/窗口命令（T-018）；Noctalia 插件 lint/源注册/启用/服务/事件/面板/状态栏部件/T-039 事件唤醒全部验证（T-027/T-035/T-039）；KI-011 已修复 |
 | Phase 8 打包 | 完成（安装/卸载已在一次性容器内验证） | tar.gz 230MB + RPM 220MB（T-017）；`.desktop` 与 `appstreamcli validate` 均通过（T-029）；容器内 dnf 安装 → uid1001 启动 → yunxctl → 卸载无残留（T-023）；CI workflow |
-| Phase 9 测试/性能/安全/报告 | 完成 | 116 单测、性能基线（T-021）、日志脱敏与凭证安全加固、本报告 |
+| Phase 9 测试/性能/安全/报告 | 完成 | 118 单测、性能基线（T-021）、日志脱敏与凭证安全加固、本报告 |
 
 ## 4. 兼容矩阵与已知限制
 
