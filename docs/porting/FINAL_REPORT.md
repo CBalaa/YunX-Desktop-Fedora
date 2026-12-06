@@ -113,4 +113,5 @@ tar xzf yunx-desktop-1.3.4.tar.gz                       # 便携
 - Linux x86_64（Fedora 45 目标）移植达到 plan 的 M0–M3 与 M4 的可交付形态：可构建、可启动、核心下载/JCEF 链路在容器内实测可用、可打出 tar.gz 与 RPM、提供 `yunxctl` 控制接口，且 Windows 构建路径未被破坏（依赖/任务按平台条件选择）。
 - 容器内已验证：Portal 原生文件选择器真实端到端（T-037）、Noctalia 插件面板/状态栏/事件（T-027/T-035/T-039）、Niri IPC 窗口唤醒（T-038）、SNI 托盘注册（T-040）。
 - 剩余工作集中在"完整 niri-session 桌面会话验证"（输入法、HiDPI、真实 GPU）、**真实网盘账号解析链路**、SNI 图标视觉/鼠标点击、公开磁力 DHT/tracker（T-041 容器网络限制）与 Phase 4.2 的浏览器 Cookie 导入迁移。
-- 发布门禁 `scripts/verify-release.sh` 已 PASS（工件/包内容/单测/卫生）；实机验收按 `docs/porting/REAL_ENV_CHECKLIST.md` 逐项执行并回填 TEST_REPORT；所有容器内结论均有 `docs/porting/TEST_REPORT.md` 的 T-xxx 证据与 `build/logs/` 原始日志，失败记录（F-001~F-004）保留修复结论，可复跑。
+- 发布门禁 `scripts/verify-release.sh` 已 PASS（工件/包内容/单测/卫生）；集成门禁 `scripts/verify-integrations.sh` 全量 13/13 PASS；实机验收按 `docs/porting/REAL_ENV_CHECKLIST.md` 逐项执行并回填 TEST_REPORT；
+- **Goal 未标记完成（环境受限）**：容器内无法完成 plan §7 的真实 niri-session 与真实网盘账号必验项；已完成容器内可验证的最大范围，待用户在实机按清单验证后判定。所有容器内结论均有 `docs/porting/TEST_REPORT.md` 的 T-xxx 证据与 `build/logs/` 原始日志，失败记录（F-001~F-004）保留修复结论，可复跑。
