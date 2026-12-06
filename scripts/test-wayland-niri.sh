@@ -234,6 +234,8 @@ grim "$WAYLAND_DISPLAY" /workdir/build/logs/wayland-niri-shot.grim.png 2>/dev/nu
 echo "=== [6a] SNI 托盘注册检查" | tee -a "$LOG"
 SNI_ITEMS=$(gdbus call --session --dest org.kde.StatusNotifierWatcher --object-path /StatusNotifierWatcher --method org.freedesktop.DBus.Properties.Get org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems 2>&1 || true)
 echo "SNI watcher items: $SNI_ITEMS" | tee -a "$LOG"
+SNI_SERVICE=$(printf '%s' "$SNI_ITEMS" | grep -o 'org\.kde\.StatusNotifierItem-[0-9-]*' | head -1 || true)
+echo "SNI service=$SNI_SERVICE" | tee -a "$LOG"
 
 echo "=== [6b] Niri IPC 窗口聚焦验证（alacritty 抢焦点 → yunxctl show 抢回）" | tee -a "$LOG"
 WAYLAND_DISPLAY="$WAYLAND_DISPLAY" alacritty >/tmp/alacritty.log 2>&1 &
@@ -247,6 +249,15 @@ if [ -n "$TERM_ID" ]; then
     python3 /workdir/scripts/yunxctl show 2>&1 | tee -a "$LOG" || true
     sleep 2
     echo "yunxctl show 后 focused=$(niri msg --json focused-window | head -c 400)" | tee -a "$LOG"
+    echo "--- SNI Activate 事件触发 show（模拟点击托盘）" | tee -a "$LOG"
+    if [ -n "$SNI_SERVICE" ]; then
+        niri msg action focus-window --id "$TERM_ID" | tee -a "$LOG"
+        gdbus call --session --dest "$SNI_SERVICE" --object-path /StatusNotifierItem --method org.kde.StatusNotifierItem.Activate 0 0 2>&1 | tee -a "$LOG" || true
+        sleep 2
+        echo "SNI Activate 后 focused=$(niri msg --json focused-window | head -c 400)" | tee -a "$LOG"
+    else
+        echo "SNI service 未解析，跳过 Activate" | tee -a "$LOG"
+    fi
     echo "--- 插件 onIpc 事件触发 show（模拟点击）" | tee -a "$LOG"
     niri msg action focus-window --id "$TERM_ID" | tee -a "$LOG"
     sleep 1
@@ -273,6 +284,7 @@ grep -q "0 errors, 0 warnings" /workdir/build/logs/wayland-niri-test.log || fail
 grep -q "yunxctl show 后 focused=.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "niri IPC 聚焦未切回应用窗口"
 grep -q "插件 show 事件后 focused=.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "插件 onIpc show 事件未聚焦应用"
 grep -q "SNI watcher items:.*StatusNotifierItem" /workdir/build/logs/wayland-niri-test.log || fail "SNI 托盘未注册到 Noctalia watcher"
+grep -q "SNI Activate 后 focused=.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "SNI Activate 未聚焦应用"
 grep -q "notifications owner: (true,)" /workdir/build/logs/wayland-niri-test.log || fail "Noctalia 通知守护未注册 org.freedesktop.Notifications"
 grep -q "running.*true" /workdir/build/logs/wayland-niri-test.log || fail "yunxctl status 未返回 running:true"
 grep -q "app alive after quit: no" /workdir/build/logs/wayland-niri-test.log || fail "应用未按 yunxctl quit 退出"
