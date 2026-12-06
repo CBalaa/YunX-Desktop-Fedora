@@ -33,7 +33,7 @@
 | Phase 3 解析/下载/媒体/Gopeed | 完成（HTTP 直链下载/暂停/恢复/断点续传已真实测试；网盘账号链路需用户侧验证） | 系统 ffmpeg/ffplay/ffprobe 探测（T-013）；Gopeed linux 资产（T-014）、官方 v2.0.0 内核启动（T-028）、应用内 HTTP 链路（T-030）与 BT `.torrent`+web seed 链路（T-031）；真实 96MB 下载校验 SHA256 + 暂停/恢复（T-025）；99 单测（T-015+） |
 | Phase 4 JCEF/媒体 | 完成（登录 UI 全链路需真实会话） | JCEF 冒烟：pan.quark.cn 200、Cookie 读写（T-016/T-022）；JavaFX 媒体探测与回退 |
 | Phase 5 桌面集成 | 完成（按宿主能力降级；Portal 文件选择器已真实验证） | 通知/休眠/外部打开/托盘策略（ADR-020/021）；XDG Portal FileChooser 真实端到端（T-036/T-037）+ 持久 D-Bus helper + 回退；SNI 托盘（T-040）；系统深浅色同步（T-042）；Niri IPC 窗口唤醒（T-038）；120 单测 |
-| Phase 6 Niri | 部分完成（嵌套 Niri 会话已验证启动/app-id/通知/退出；完整 niri-session/HiDPI/输入法待验证） | WM_CLASS=`com-yunx-app-MainKt`（T-019）；嵌套 niri+Noctalia 会话（T-024）；`packaging/niri/` |
+| Phase 6 Niri | 部分完成（嵌套 Niri 会话已验证启动/app-id/通知/退出；完整 niri-session/HiDPI/输入法待验证） | WM_CLASS=`com-yunx-app-MainKt`（T-019）；嵌套 niri+Noctalia 会话（T-024）；Niri/XWayland 平铺窗口黑边修复（`_JAVA_AWT_WM_NONREPARENTING=1` 启动器注入，T-048，ADR-025）；`packaging/niri/` |
 | Phase 7 控制接口 | 完成 | `yunxctl` 全部命令 + 真实下载入队/暂停/恢复/完成（T-025）；状态/窗口命令（T-018）；Noctalia 插件 lint/源注册/启用/服务/事件/面板/状态栏部件/T-039 事件唤醒全部验证（T-027/T-035/T-039）；KI-011 已修复 |
 | Phase 8 打包 | 完成（安装/卸载已在一次性容器内验证） | tar.gz 230MB + RPM 220MB（T-017）；`.desktop` 与 `appstreamcli validate` 均通过（T-029）；容器内 dnf 安装 → uid1001 启动 → yunxctl → 卸载无残留（T-023）；CI workflow |
 | Phase 9 测试/性能/安全/报告 | 完成 | 120 单测、性能基线（T-021）、日志脱敏与凭证安全加固、本报告 |
@@ -60,8 +60,8 @@
 
 | 工件 | 大小 | SHA256 |
 | --- | --- | --- |
-| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,530,506 B（约 230 MB） | `aa3c1d92bde0bba374fe58c44c8bdb3eba188b243d3543c9faf3555240fa0c01` |
-| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,994,197 B（约 220 MB） | `2018a75e51c832c183a6f56b98a20e1800e14bbcc006ce12b3c0fd2d3b7a69d1` |
+| `build/dist/yunx-desktop-1.3.4.tar.gz` | 240,530,067 B（约 230 MB） | `34373aca2de0efa4d4bb1817cb9ca6d2481d2afcb45d7dbb832f5c02763a9e2c` |
+| `build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm` | 229,994,156 B（约 220 MB） | `660a2b994319c31ae1e6b95b92b8e27809c7e90f8fd229e346c3f61357761c61` |
 
 说明：工件由 `scripts/package-linux.sh` 在 Fedora 45 容器内构建；`build/dist/` 为本地构建产物（不入库）。
 

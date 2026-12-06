@@ -73,6 +73,7 @@
 
 ## Phase 6 Niri 专项适配
 - [x] app-id/WM_CLASS 实测（`com-yunx-app-MainKt`；`.desktop` 的 `StartupWMClass` 已对齐）
+- [x] Niri/XWayland 平铺窗口黑边/Compose 布局不同步修复：启动器注入 `_JAVA_AWT_WM_NONREPARENTING=1`（ADR-025，T-048）
 - [x] 窗口规则文档（`packaging/niri/`）与用户侧验证步骤
 - [x] 嵌套 Niri + Noctalia 真实 Wayland 会话验证：应用经 XWayland 在 niri 中启动、窗口/app-id 识别、Noctalia 通知弹出、yunxctl 控制、正常退出（T-024；Portal/插件/SNI/yunxctl 已在嵌套会话验证；非 systemd niri-session，HiDPI/输入法/真实 GPU 仍未验证）
 - [~] 输入/显示：HiDPI、输入法、真实 GPU 渲染需完整 niri-session 验证（未执行）

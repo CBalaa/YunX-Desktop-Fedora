@@ -32,6 +32,7 @@
 | 23 | HiDPI/缩放 | 每显示器 DPI | XWayland 缩放 + Skiko 参数 | 待验证 | 不同缩放比截图 |
 | 24 | 自动更新 | 下载 exe/自更新 | 首版禁用（RPM 由 dnf 更新），显式提示 | 降级/待定 | 设置页行为检查 |
 | 25 | 控制接口/CLI | 无 | `$XDG_RUNTIME_DIR` Unix socket + `yunxctl`（status/tasks/add/pause/resume/pause-all/resume-all/show/open-download-dir/quit/watch；JSON） | 已验证（T-018/T-025：真实下载暂停/恢复/完成 + 任务列表实测通过） | CLI 命令验证 |
+| 30 | Niri 平铺窗口布局/黑边 | Win32 窗口尺寸事件自动适配 | Linux 启动器注入 `_JAVA_AWT_WM_NONREPARENTING=1`（AWT 不重定向），XWayland/Niri 下 Compose 随窗口尺寸重排 | 已验证（嵌套 Niri 前后截图 T-048） | 平铺/浮动/放大/缩小窗口内容不裁切 |
 | 29 | 窗口唤醒/单实例 | Win32 SetForegroundWindow + X11 toFront | Linux：AWT toFront/requestFocus + **Niri IPC `niri msg action focus-window`**（按 app_id 匹配） | 嵌套 Niri 会话实测（T-038）；其他合成器仍走 AWT | 实机 niri-session |
 | 28 | 文件选择器 | Windows COM 原生对话框 | Linux：XDG Portal FileChooser（gdbus 客户端）+ Swing/AWT 回退 | Portal 协议 mock（T-036）与真实 xdg-desktop-portal + gtk 对话框端到端（T-037，持久 D-Bus helper）均通过；Linux 默认 Portal-first，helper 依赖不可用时回退 Swing/AWT（`YUNX_PORTAL_PICKER=0/1` 可强制） | 实机文件选择验证 |
 | 27 | 浏览器 Cookie 导入 | Windows DPAPI + Windows 浏览器路径 | Linux：Chromium v10 AES（peanuts）+ Firefox 明文 + XDG/snap 路径 | 离线单测（T-032）、真实 Chromium 158 数据库端到端（T-033）与 Secret Service（Chrome Safe Storage）分支（T-034）通过；Chrome v20 应用绑定加密仍不支持 | 实机导入验证 |

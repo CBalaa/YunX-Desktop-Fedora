@@ -15,7 +15,8 @@
 
 | 项 | 命令/操作 | 期望 |
 | --- | --- | --- |
-| 冷启动 | `yunx-desktop` | 主窗口出现、无崩溃 |
+| 冷启动 | `yunx-desktop` | 主窗口出现、无崩溃；平铺在 Niri 中时内容随窗口尺寸铺满、无右侧/底部黑边（T-048） |
+| 窗口 resize | 平铺→放大/缩小、浮动→拖拽改变尺寸 | 内容每次重排、无黑边/裁切/残影；引导页底部按钮可见 |
 | app-id | `niri msg --json windows` | 窗口 app_id = com-yunx-app-MainKt |
 | 单实例 | 再次执行 `yunx-desktop` | 第二实例退出，第一实例窗口被聚焦（`niri msg --json focused-window`） |
 | 控制接口 | `yunxctl status` | JSON 含 running:true、版本 1.3.4 |

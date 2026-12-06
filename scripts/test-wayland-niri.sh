@@ -204,10 +204,10 @@ export DISPLAY=:0
 app_launcher=$!
 find_app_pid() {
     local pid exe
-    for pid in $(pgrep -x yunx-desktop 2>/dev/null); do
+    for pid in $(pgrep -f "yunx-desktop" 2>/dev/null); do
         [ "$pid" = "$$" ] && continue
         exe=$(readlink "/proc/$pid/exe" 2>/dev/null)
-        case "$exe" in */bin/yunx-desktop) echo "$pid"; return 0 ;; esac
+        case "$exe" in */bin/yunx-desktop|*/bin/yunx-desktop.real) echo "$pid"; return 0 ;; esac
     done
     return 1
 }
@@ -218,6 +218,8 @@ for _ in $(seq 1 120); do
     sleep 1
 done
 echo "app pid=$JAVA_PID" | tee -a "$LOG"
+APP_ENV=$(tr "\0" "\n" < "/proc/$JAVA_PID/environ" 2>/dev/null | grep _JAVA_AWT_WM_NONREPARENTING || true)
+echo "app env: $APP_ENV" | tee -a "$LOG"
 if [ -z "$JAVA_PID" ]; then tail -40 /workdir/build/logs/wayland-app.log | tee -a "$LOG"; exit 4; fi
 
 WIN_ID=""
@@ -227,6 +229,13 @@ for _ in $(seq 1 90); do
     sleep 1
 done
 echo "app X11 window=$WIN_ID" | tee -a "$LOG"
+import -display :99 -window root /workdir/build/logs/window-resize-after.png 2>/dev/null || true
+if [ -n "$WIN_ID" ]; then
+    echo "--- 窗口 resize 冒烟（平铺窗口外再改尺寸）" | tee -a "$LOG"
+    DISPLAY=:0 xdotool windowsize "$WIN_ID" 900 700 2>&1 | tee -a "$LOG" || true
+    sleep 1
+    import -display :99 -window root /workdir/build/logs/window-resize-shot.png 2>/dev/null || true
+fi
 echo "--- niri windows:" | tee -a "$LOG"
 niri msg --json windows 2>&1 | head -c 500 | tee -a "$LOG"; echo | tee -a "$LOG"
 
@@ -287,6 +296,7 @@ niri msg --json outputs 2>&1 | head -c 300 | tee -a "$LOG"; echo | tee -a "$LOG"
 OK=1
 fail() { echo "断言失败：$1" | tee -a "$LOG"; OK=0; }
 grep -q "app_id.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "niri 未识别 app-id=com-yunx-app-MainKt"
+grep -q "app env: _JAVA_AWT_WM_NONREPARENTING=1" /workdir/build/logs/wayland-niri-test.log || fail "启动器未注入 _JAVA_AWT_WM_NONREPARENTING"
 grep -q "0 errors, 0 warnings" /workdir/build/logs/wayland-niri-test.log || fail "Noctalia 插件 lint 未通过"
 grep -q "yunxctl show 后 focused=.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "niri IPC 聚焦未切回应用窗口"
 grep -q "插件 show 事件后 focused=.*com-yunx-app-MainKt" /workdir/build/logs/wayland-niri-test.log || fail "插件 onIpc show 事件未聚焦应用"

@@ -128,3 +128,10 @@
 ## ADR-024 本地控制接口与 Niri app-id
 - 决定：控制接口用 Unix socket 行协议（`status`/`show`/`quit`），仅本用户可访问；`yunxctl` 为 python3 CLI（Fedora 基础系统自带）。Niri 集成以实测 app-id `com-yunx-app-MainKt` 为准，`.desktop` 的 `StartupWMClass` 与之对齐；Noctalia 插件为可选草案（未验证，失败不影响主功能）。
 - 状态：已采纳并实施（Phase 6.2、7.1–7.2；测试 T-018/T-019）。
+
+## ADR-025 Linux/XWayland 启动器注入 _JAVA_AWT_WM_NONREPARENTING=1（修复 Niri 窗口黑边/布局不同步）
+- 背景：真实 Fedora + Niri 会话中，XWayland 下 AWT 窗口被合成器重定向（reparent）。Niri 平铺后会改变实际窗口尺寸，而 Compose/Skiko 场景仍按初始 1100x760 绘制，表现为右侧/底部黑边、内容被裁切、引导页底部按钮点不到；最大化后内容仍只占左上角。
+- 依据：上游同类问题（pano-scrobbler #1030）与 xwayland-satellite/Niri 文档，确认 `_JAVA_AWT_WM_NONREPARENTING=1` 需在 JVM/AWT 初始化前设置。容器内嵌套 Niri 复现并验证：注入后平铺窗口内容随窗口尺寸正确重排（T-048，前后截图见 `docs/porting/evidence/`）。
+- 决定：在 Linux 启动器统一注入该环境变量（不要求用户改 Niri 配置）：app-image 的 `bin/yunx-desktop` 改为 shell wrapper（原 jpackage 启动器重命名为 `yunx-desktop.real`，并复制 `yunx-desktop.real.cfg`），tar.gz/RPM/桌面入口共用；Gradle `:desktop:run` 也设置同一环境变量；Windows 构建路径不变。
+- 风险/限制：环境变量仅解决 AWT 重定向，不改变 Compose 版本；真实 Niri 全量交互（浮动/连续缩放/JCEF）仍建议实机回归。
+- 状态：已采纳并实施（T-048；提交 fix(linux): resolve Compose window resizing under Niri）。

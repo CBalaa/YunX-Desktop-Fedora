@@ -296,6 +296,14 @@ if (isWindowsBuild) {
     }
 }
 
+// Linux 开发运行（:desktop:run）：与打包启动器一致，在 AWT 初始化前设置 XWayland 非重定向，
+// 避免 Niri 平铺窗口被 compositor 重定向后 Compose 场景尺寸不同步（黑边/内容裁切）。
+tasks.withType<JavaExec>().configureEach {
+    if (!isWindowsBuild && name == "run") {
+        environment("_JAVA_AWT_WM_NONREPARENTING", "1")
+    }
+}
+
 // 收集运行时依赖 jar 路径（供便携版 app-image 打包）
 tasks.register("printRuntimeClasspath") {
     doLast {

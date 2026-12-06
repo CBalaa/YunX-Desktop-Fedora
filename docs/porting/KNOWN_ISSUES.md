@@ -22,6 +22,12 @@
 - 修复验证（T-027）：`plugins enable` 日志 `resolved + exported in 1ms` / `loaded plugin (3 entries)` / `started service yunx/desktop:bridge`；`msg plugin ... state` 返回 `ok: dispatched 1`。
 - 状态：已修复；部件/面板渲染、事件推送与 onIpc 唤醒已在嵌套会话验证（T-027/T-035/T-039），真实鼠标点击待实机。
 
+## KI-012（已修复）Niri 平铺窗口黑边 / Compose 布局尺寸不同步
+- 现象：Fedora + Niri + XWayland 下，应用平铺窗口右侧/底部出现黑边，Compose 内容被裁切（引导页底部按钮不可见）；最大化/放大后内容仍停留在左上角。
+- 根因：AWT 在 XWayland 下被合成器重定向（reparent），Niri 平铺改尺寸后 Compose/Skiko 场景仍按初始尺寸绘制。
+- 修复：Linux 启动器统一注入 `_JAVA_AWT_WM_NONREPARENTING=1`（app-image wrapper/tar.gz/RPM/desktop entry 共用，Gradle run 同步）；容器嵌套 Niri 复现并验证（T-048）。
+- 状态：已修复；真实 Niri 桌面已按用户反馈集成，视觉/连续缩放回归建议再确认。
+
 ## KI-003 托盘依赖 SNI host（Niri + Noctalia）
 - 现象：纯 Niri 无托盘；Noctalia bar tray 是 SNI（StatusNotifierItem）宿主，AWT XEmbed 图标不会显示。
 - 影响：无 SNI host 时无托盘图标；"最小化/隐藏到托盘"在 Linux 不提供（ADR-020）。

@@ -83,6 +83,7 @@ yunxctl watch --format tsv          # 每秒一行：pid<TAB>version<TAB>platfor
 | 没有系统通知 | 确认通知守护在运行（Noctalia 自带；`notify-send test` 可验证） |
 | 无法用密钥环档位 | Linux「较为严格」档需要 Secret Service（GNOME Keyring/KWallet）；不可用时该档自动禁用 |
 | 下载后无法自动关机 | Linux 走 `systemctl poweroff`，需要 logind/polkit 允许本地会话关机 |
+| Niri 下窗口右侧/底部黑边、内容被裁切 | 使用 1.3.4 及以后 RPM/tar.gz（启动器自动注入 `_JAVA_AWT_WM_NONREPARENTING=1`）；仍出现请附 `uname -a`、`niri --version`、`niri msg --json windows` 与截图反馈 |
 
 诊断日志：设置 → 通用 → 诊断模式（默认关），开启后写 `~/.local/share/yunx-desktop/diagnostic_logs/`。
 

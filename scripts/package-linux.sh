@@ -31,6 +31,22 @@ echo "[package] 组装 tar.gz 目录 …"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/app"
 cp -a "$APP_DIR/." "$STAGE/app/"
+
+# Linux/XWayland：AWT 在平铺合成器（Niri）下会被重定向（reparent），导致窗口被合成器缩小后
+# Compose/Skiko 场景仍按旧尺寸绘制（黑边/内容裁切）。启动器统一注入
+# _JAVA_AWT_WM_NONREPARENTING=1（必须在 JVM/AWT 初始化前设置）。
+# 启动器用 base64 写入（本脚本整体位于单引号容器命令内，避免 heredoc/单引号嵌套问题）。
+LAUNCHER="$STAGE/app/bin/yunx-desktop"
+if [ -x "$LAUNCHER" ] && [ ! -e "$LAUNCHER.real" ]; then
+    mv "$LAUNCHER" "$LAUNCHER.real"
+    CFG="$STAGE/app/lib/app/yunx-desktop.cfg"
+    if [ -f "$CFG" ] && [ ! -e "$STAGE/app/lib/app/yunx-desktop.real.cfg" ]; then
+        cp "$CFG" "$STAGE/app/lib/app/yunx-desktop.real.cfg"
+    fi
+    printf %s IyEvYmluL3NoCiMgUmVzb2x2ZSBzeW1saW5rcyBzbyB0aGlzIHdvcmtzIGZyb20gL3Vzci9iaW4veXVueC1kZXNrdG9wIHRvby4KU0VMRj0iJDAiCndoaWxlIFsgLUwgIiRTRUxGIiBdOyBkbwogICAgTElOSz0kKHJlYWRsaW5rICIkU0VMRiIpCiAgICBjYXNlICIkTElOSyIgaW4KICAgICAgICAvKikgU0VMRj0iJExJTksiIDs7CiAgICAgICAgKikgU0VMRj0iJChkaXJuYW1lICIkU0VMRiIpLyRMSU5LIiA7OwogICAgZXNhYwpkb25lCkRJUj0kKENEUEFUSD0gY2QgLS0gIiQoZGlybmFtZSAiJFNFTEYiKSIgJiYgcHdkKQppZiBbIC16ICIkX0pBVkFfQVdUX1dNX05PTlJFUEFSRU5USU5HIiBdOyB0aGVuCiAgICBleHBvcnQgX0pBVkFfQVdUX1dNX05PTlJFUEFSRU5USU5HPTEKZmkKZXhlYyAiJERJUi95dW54LWRlc2t0b3AucmVhbCIgIiRAIgo= | base64 -d > "$LAUNCHER"
+    chmod 755 "$LAUNCHER"
+    echo "[package] 启动器已注入 _JAVA_AWT_WM_NONREPARENTING=1（app-image/tar.gz/RPM 共用）"
+fi
 install -m755 scripts/yunxctl "$STAGE/yunxctl"
 cp packaging/linux/yunx-desktop.desktop "$STAGE/"
 cp packaging/linux/yunx-desktop.metainfo.xml "$STAGE/"

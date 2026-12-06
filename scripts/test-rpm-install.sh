@@ -37,7 +37,7 @@ else
             echo "RPM: $RPM"
             dnf install -y "$RPM" 2>&1 | tail -20
             echo "--- 安装内容校验"
-            for f in /usr/bin/yunx-desktop /usr/bin/yunxctl /usr/lib64/yunx-desktop/bin/yunx-desktop \
+            for f in /usr/bin/yunx-desktop /usr/bin/yunxctl /usr/lib64/yunx-desktop/bin/yunx-desktop /usr/lib64/yunx-desktop/bin/yunx-desktop.real \
                      /usr/share/applications/yunx-desktop.desktop \
                      /usr/share/icons/hicolor/256x256/apps/yunx-desktop.png \
                      /usr/share/metainfo/yunx-desktop.metainfo.xml; do
@@ -78,10 +78,10 @@ if ! podman run --rm --userns=keep-id --user 1001 -v "$YUNX_ROOT:/workdir:Z" \
         # 因此按 comm/exe 找进程，而不是 pgrep -f 主类名。
         find_app_pid() {
             local pid exe
-            for pid in $(pgrep -x yunx-desktop 2>/dev/null); do
+            for pid in $(pgrep -f "yunx-desktop" 2>/dev/null); do
                 [ "$pid" = "$$" ] && continue
                 exe=$(readlink "/proc/$pid/exe" 2>/dev/null)
-                case "$exe" in */bin/yunx-desktop) echo "$pid"; return 0 ;; esac
+                case "$exe" in */bin/yunx-desktop|*/bin/yunx-desktop.real) echo "$pid"; return 0 ;; esac
             done
             return 1
         }
@@ -93,6 +93,9 @@ if ! podman run --rm --userns=keep-id --user 1001 -v "$YUNX_ROOT:/workdir:Z" \
         done
         if [ -z "$JAVA_PID" ]; then echo "应用未启动"; tail -40 /tmp/app.log; exit 1; fi
         echo "应用 pid=$JAVA_PID"
+        APP_ENV=$(tr "\0" "\n" < "/proc/$JAVA_PID/environ" 2>/dev/null | grep _JAVA_AWT_WM_NONREPARENTING || true)
+        echo "应用环境：$APP_ENV"
+        [ "$APP_ENV" = "_JAVA_AWT_WM_NONREPARENTING=1" ] || { echo "启动器未注入 _JAVA_AWT_WM_NONREPARENTING"; exit 3; }
         WIN_ID=""
         for _ in $(seq 1 90); do
             WIN_ID=$(xdotool search --onlyvisible --pid "$JAVA_PID" 2>/dev/null | head -1 || true)
