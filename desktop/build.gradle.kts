@@ -217,6 +217,7 @@ tasks.register<JavaExec>("testInProcess") {
         "com.yunx.app.util.LinuxColorSchemePortalTest",
         "com.yunx.app.util.LinuxNotificationsTest",
         "com.yunx.app.util.LinuxIntegrationDegradationTest",
+        "com.yunx.app.util.LinuxKeepAwakeTest",
         "com.yunx.app.util.RealBrowserCookieImportTest",
         "com.yunx.app.util.RealBrowserKeyringCookieImportTest",
         "com.yunx.app.data.preview.FfplayManagerLinuxTest",
