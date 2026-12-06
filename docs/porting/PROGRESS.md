@@ -41,12 +41,12 @@
 - [~] Phase 1 文档 + Git 检查点（文档已补，检查点提交中）
 
 ## Phase 2 平台抽象、数据存储与基础系统服务
-- [~] 平台适配层（platform 包：已落地 Platform/XdgDirs/MachineIdentity；能力接口随 Phase 5 逐项补齐）
+- [x] 平台适配层（platform 包：Platform/XdgDirs/MachineIdentity；通知/托盘/选择器/外部打开/唤醒/凭证等能力已落地）
 - [x] XDG Base Directory 数据/缓存/配置目录（ADR-016）
 - [x] SQLite 官方跨平台驱动验证（Phase 1 单测已覆盖）
 - [x] Linux 凭证保护：STRICT 档 Linux 用 Secret Service（`ss:v1`，`secret-tool`/`gdbus` 探测；密钥环不可用则禁用该档），普通档本机派生密钥（ADR-018）
 - [x] 单实例机制（Linux 文件锁 + 本地 socket 唤醒，ADR-017）；Niri 下 `niri msg action focus-window` 聚焦主窗口（T-038）
-- [ ] 通知、托盘、主题、文件选择器、剪贴板、保持唤醒等系统服务
+- [x] 通知/托盘（SNI）/文件选择器（Portal+回退）/剪贴板/保持唤醒等系统服务（主题系统级同步为增强项未实现）
 
 ## Phase 3 网盘解析与下载核心移植
 - [x] 解析器逻辑复用验证（既有 VideoLinkParser/ShareLinkParser/StarSeaApi 等单测在 Linux 通过；真实网络/账号链路待用户侧验证）
@@ -61,21 +61,20 @@
 - [~] JCEF 沙箱与安全参数（Linux 沙箱参数待 Phase 4.3 复核；冒烟运行未关闭沙箱）
 - [~] JavaFX 媒体：linux classifier 已接入；FFmpeg 4.x 兼容库缺失时自动回退 ffplay 并提示（Phase 4.4 探测已完成）
 
-- [x] XDG Portal 文件选择器：`FileChooser.OpenFile/SaveFile` + v3 filters；持久 D-Bus helper（python3-dbus）解决 Response 定向问题；mock 协议 T-036 + 真实 portal+gtk 对话框端到端 T-037 均通过；Linux 默认 Portal-first，依赖缺失回退 Swing/AWT
 
 ## Phase 5 标准 Linux 桌面集成
 - [x] 外部打开/目录（Linux 分支：`xdg-open` 打开目录、`Desktop.open` 打开文件；"在文件中显示"降级为打开所在目录）
-- [~] 文件/目录选择器：Linux 用 Swing `JFileChooser` / AWT `FileDialog`（功能可用、非原生）；XDG Portal 原生选择器列为后续增强
+- [x] 文件/目录选择器：Linux 默认 Portal-first（持久 D-Bus helper + v3 filters，T-036/T-037），依赖缺失回退 Swing `JFileChooser`/AWT `FileDialog`（`YUNX_PORTAL_PICKER=0/1` 可强制）
 - [x] 剪贴板：AWT 系统剪贴板（X11/XWayland 可用），复制链接/粘贴链路沿用上游实现
 - [x] Freedesktop 通知（`notify-send`，开始/结束各一次；缺失或无会话总线时降级，ADR-021）
 - [x] 托盘：Linux 实现 SNI（StatusNotifierItem + DBusMenu，python3-dbus helper）；Noctalia watcher 注册 + Activate 唤起应用已验证（T-040）；helper 不可用时无托盘降级（ADR-020）
 - [~] 主题：应用内深浅色/主题跟随设置正常；系统级深浅色同步（Portal `color-scheme`）未实现，列后续增强
-- [~] 生命周期：阻止休眠（`systemd-inhibit`）、正常退出清理（WAL/JCEF）已验证；关闭到托盘路径在 Linux 关闭（ADR-020）
+- [~] 生命周期：阻止休眠（`systemd-inhibit`）、正常退出清理（WAL/JCEF）已验证；关闭窗口不隐藏（ADR-020，未提供"隐藏到托盘继续下载"）
 
 ## Phase 6 Niri 专项适配
 - [x] app-id/WM_CLASS 实测（`com-yunx-app-MainKt`；`.desktop` 的 `StartupWMClass` 已对齐）
 - [x] 窗口规则文档（`packaging/niri/`）与用户侧验证步骤
-- [x] 嵌套 Niri + Noctalia 真实 Wayland 会话验证：应用经 XWayland 在 niri 中启动、窗口/app-id 识别、Noctalia 通知弹出、yunxctl 控制、正常退出（T-024；非 systemd niri-session，portal/HiDPI/输入法仍未验证）
+- [x] 嵌套 Niri + Noctalia 真实 Wayland 会话验证：应用经 XWayland 在 niri 中启动、窗口/app-id 识别、Noctalia 通知弹出、yunxctl 控制、正常退出（T-024；Portal/插件/SNI/yunxctl 已在嵌套会话验证；非 systemd niri-session，HiDPI/输入法/真实 GPU 仍未验证）
 - [~] 输入/显示：HiDPI、输入法、真实 GPU 渲染需完整 niri-session 验证（未执行）
 - [x] 原生 Wayland 可行性调查（Compose/Skiko 1.7.3 无 Wayland AWT 后端，只能经 XWayland；见 research §7）
 

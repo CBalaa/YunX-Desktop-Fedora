@@ -10,7 +10,7 @@
 
 ## KI-002 真实 Niri + Noctalia 会话（完整 niri-session）不可用
 - 现象：宿主为无图形会话的 Ubuntu；容器内可运行**嵌套** niri（winit X11 后端，见 T-024）与 Noctalia，但没有 systemd 用户会话，Portal 不可用、无真实 GPU。
-- 影响：完整 `niri-session` 下的 portal 文件选择器、输入法、HiDPI/缩放、真实 GPU 渲染、systemd 会话行为仍未验证；托盘按 ADR-020 不提供。
+- 影响：完整 `niri-session` 下的输入法、HiDPI/缩放、真实 GPU 渲染、systemd 会话行为仍未验证；Portal 选择器/插件/SNI 托盘/窗口唤醒已在嵌套 niri+Noctalia 会话验证（T-037/T-039/T-040）。
 - 规避：嵌套会话已覆盖 niri 窗口管理/app-id/通知/控制/退出链路（T-024）；其余项在 TEST_REPORT/COMPATIBILITY 明确标记，并提供 USER_GUIDE §9 用户侧验证清单。
 - 计划：在真实 Fedora + Niri 桌面执行 USER_GUIDE §9 清单后关闭。
 
@@ -20,13 +20,13 @@
 - 规避/计划：插件已按官方 source 结构整理（`catalog.toml` + `yunx/desktop/` + translations），RPM 安装源目录；需在真实 Noctalia 会话对照官方 example 插件补齐运行时要求（可能为额外资源/清单字段），再复测启用与 `msg plugin ... state` 推送。
 - 根因（strace 定位）：Noctalia 的 path 源按插件 id 的后半段拼接目录 —— `id = "yunx/desktop"` 时读取 `<源根>/desktop/plugin.toml`，而插件目录放成了 `<源根>/yunx/desktop/`，导致 "File could not be opened for reading"。将目录改为 `desktop/` 后修复。
 - 修复验证（T-027）：`plugins enable` 日志 `resolved + exported in 1ms` / `loaded plugin (3 entries)` / `started service yunx/desktop:bridge`；`msg plugin ... state` 返回 `ok: dispatched 1`。
-- 状态：已修复；部件/面板渲染仍需真实桌面肉眼确认。
+- 状态：已修复；部件/面板渲染、事件推送与 onIpc 唤醒已在嵌套会话验证（T-027/T-035/T-039），真实鼠标点击待实机。
 
 ## KI-003 托盘依赖 SNI host（Niri + Noctalia）
-- 现象：应用使用 AWT `SystemTray`（XWayland），要求桌面提供 StatusNotifierItem host；纯 Niri 无托盘。
-- 影响：无 SNI host 时"最小化到托盘"不可用；退出即退出。
-- 规避：启动时探测 `SystemTray.isSupported()` 与 SNI host（Noctalia 提供时可见）；不可用时禁用该选项并在设置页说明（ADR-007）。
-- 计划：Phase 5.5。
+- 现象：纯 Niri 无托盘；Noctalia bar tray 是 SNI（StatusNotifierItem）宿主，AWT XEmbed 图标不会显示。
+- 影响：无 SNI host 时无托盘图标；"最小化/隐藏到托盘"在 Linux 不提供（ADR-020）。
+- 规避：已实现 SNI helper（StatusNotifierItem + DBusMenu），注册 Noctalia watcher 并验证 Activate（T-040）；helper 依赖缺失或 watcher 不存在时无托盘降级；AWT 仅 `YUNX_TRAY=1` 时探测。
+- 计划：Phase 5.5 完成（SNI 视觉/鼠标点击待实机）。
 
 ## KI-004 DPAPI 密文与 Linux 凭证格式不兼容
 - 现象：上游用 Windows DPAPI 保护数据库密钥与 Cookie；Linux 无 DPAPI。

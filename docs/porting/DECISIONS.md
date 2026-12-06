@@ -106,9 +106,9 @@
 - 状态：已采纳并实施（Phase 3.3/3.4，单测 T-013/T-014 验证）。
 ## ADR-020 Linux 首版不提供系统托盘（如实禁用，不伪造）
 - 背景：AWT `SystemTray` 在 Linux 走 XEmbed 协议；Niri 无内置托盘，Noctalia 的托盘组件只做 SNI（StatusNotifierItem）宿主（见 research/DESKTOP_INTEGRATION.md §6/§7），XEmbed 图标不会被显示。
-- 决定：`TrayManager.isSupportedOnThisPlatform()` 在 Linux 默认返回 false（除非用户显式设置 `YUNX_TRAY=1`，用于确有 XEmbed 托盘的会话）；"关闭时最小化到托盘"在 Linux 不展示，关闭行为回退为退出/退出确认；持久化为 TRAY 时运行时按退出处理并提示。首版不做自研 SNI/DBusMenu JNI 层（plan 允许降级）。
+- 决定：AWT `TrayManager.isSupportedOnThisPlatform()` 在 Linux 默认返回 false（除非 `YUNX_TRAY=1`，用于确有 XEmbed 托盘的会话）；"关闭时最小化到托盘"在 Linux 不展示，关闭行为回退为退出/退出确认。**补充（phase30）**：新增 SNI（StatusNotifierItem + DBusMenu）helper 实现托盘图标/显示/退出菜单，注册 Noctalia watcher 并验证 Activate（T-040）；仍不提供"隐藏到托盘继续下载"（ADR 原策略保持）。
 - 风险：Linux 用户不能"隐藏到托盘继续下载"；Phase 7 的 `yunxctl` 与 Noctalia 插件可作为替代入口。
-- 状态：已采纳并实施（Phase 5.5）。
+- 状态：已采纳并实施（Phase 5.5）；phase30 补充 SNI 托盘（T-040）。
 
 ## ADR-021 Linux 通知与阻止休眠使用系统 CLI
 - 背景：Windows 用 Toast 与 SetThreadExecutionState；Linux 对应 Freedesktop Notifications 与 logind 抑制。

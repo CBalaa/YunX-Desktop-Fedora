@@ -34,9 +34,9 @@
 | Phase 4 JCEF/媒体 | 完成（登录 UI 全链路需真实会话） | JCEF 冒烟：pan.quark.cn 200、Cookie 读写（T-016/T-022）；JavaFX 媒体探测与回退 |
 | Phase 5 桌面集成 | 完成（按宿主能力降级；Portal 文件选择器已真实验证） | 通知/休眠/外部打开/托盘策略（ADR-020/021）；XDG Portal FileChooser 真实端到端（T-036/T-037）+ 持久 D-Bus helper + 回退；SNI 托盘（T-040）；Niri IPC 窗口唤醒（T-038）；108 单测 |
 | Phase 6 Niri | 部分完成（嵌套 Niri 会话已验证启动/app-id/通知/退出；完整 niri-session/HiDPI/输入法待验证） | WM_CLASS=`com-yunx-app-MainKt`（T-019）；嵌套 niri+Noctalia 会话（T-024）；`packaging/niri/` |
-| Phase 7 控制接口 | 完成（插件草案未验证） | `yunxctl` 全部命令 + 真实下载入队/暂停/恢复/完成（T-025）；状态/窗口命令（T-018）；Noctalia 插件 lint 通过、源注册可用（T-027，运行时启用待修，KI-011）；`packaging/noctalia-plugin/` 已通过 lint/源注册/启用/服务启动/事件推送/面板与状态栏部件渲染验证（T-027/T-035） |
+| Phase 7 控制接口 | 完成 | `yunxctl` 全部命令 + 真实下载入队/暂停/恢复/完成（T-025）；状态/窗口命令（T-018）；Noctalia 插件 lint/源注册/启用/服务/事件/面板/状态栏部件/T-039 事件唤醒全部验证（T-027/T-035/T-039）；KI-011 已修复 |
 | Phase 8 打包 | 完成（安装/卸载已在一次性容器内验证） | tar.gz 230MB + RPM 220MB（T-017）；`.desktop` 与 `appstreamcli validate` 均通过（T-029）；容器内 dnf 安装 → uid1001 启动 → yunxctl → 卸载无残留（T-023）；CI workflow |
-| Phase 9 测试/性能/安全/报告 | 完成 | 96 单测、性能基线（T-021）、日志脱敏与凭证安全加固、本报告 |
+| Phase 9 测试/性能/安全/报告 | 完成 | 108 单测、性能基线（T-021）、日志脱敏与凭证安全加固、本报告 |
 
 ## 4. 兼容矩阵与已知限制
 
@@ -87,7 +87,7 @@ tar xzf yunx-desktop-1.3.4.tar.gz                       # 便携
 3. **包体偏大**（tar.gz 230MB / RPM 220MB）：JCEF 原生库约 132MB 未裁剪；后续可参考 Windows 版 `JcefNativesPacker` 方案。
 4. **JavaFX 媒体**在 Fedora 45 默认缺 FFmpeg 4.x 兼容库，已自动回退 ffplay；需要 JavaFX 预览时可选装 rpmfusion `compat-ffmpeg4`。
 5. **JCEF 沙箱**：构建/运行未主动关闭沙箱；容器测试环境缺少 setuid sandbox 辅助时可能受限（不影响本报告已验证的冒烟链路）。
-6. **Noctalia 插件草案未验证**：需真实 Noctalia 执行 `noctalia plugins lint` 并启用；失败不影响主功能。
+6. **Noctalia 插件已在嵌套会话验证**：lint/源注册/启用/服务/事件推送/面板与状态栏部件/onIpc 唤醒均通过（T-027/T-035/T-039）；真实鼠标点击仍待实机。
 7. **原生 Wayland**：Compose/Skiko 1.7.3 无 Wayland AWT 后端，只能经 XWayland（见 research §7）；后续需等 Compose/Skiko 演进。
 8. **应用内自更新在 Linux 禁用**（ADR-022），更新走 dnf；浏览器 Cookie 导入已迁移到 Linux 并通过真实 Chromium 158 数据库端到端验证（T-032/T-033）；Chrome Safe Storage keyring 口令分支已用 gnome-keyring 真实验证（T-034）；Chrome v20 应用绑定加密仍无法解密。
 9. **真实网盘账号解析链路未验证**：下载核心已用 HTTP 直链真实验证（含暂停/恢复/断点续传/哈希校验，T-025），但各网盘解析需要真实账号 Cookie，需用户环境复测。

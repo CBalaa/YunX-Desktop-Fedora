@@ -35,12 +35,12 @@ yunxctl status         # 查看是否在运行（JSON）
 
 | 能力 | Linux 行为 |
 | --- | --- |
-| 托盘/最小化到托盘 | **默认不提供**（Niri+Noctalia 仅支持 SNI，AWT 托盘是 XEmbed）；关闭窗口遵循退出/确认流程 |
+| 托盘 | **SNI 托盘**（Noctalia bar tray 宿主）：图标 + 显示主窗口/退出菜单（需 python3-dbus；缺失时无托盘）；**不提供**"最小化/隐藏到托盘继续下载"，关闭窗口仍走退出/确认 |
 | 系统通知 | 通过 `notify-send` 发送"下载开始/完成"；通知守护缺失时不弹 |
 | 阻止休眠 | 用 `systemd-inhibit`（下载期间）；无 logind 时只记日志，不影响下载 |
 | 在线预览 | 默认优先系统 `ffplay`（独立窗口）；未装 ffmpeg 时回退内置 JavaFX 或提示安装 |
 | 内置 JavaFX 预览 | Fedora 45 默认缺 FFmpeg 4.x 兼容库，会自动回退 ffplay；需要时可选装 rpmfusion `compat-ffmpeg4` |
-| 文件/目录选择 | 使用 Swing/AWT 选择器（功能完整，非 GTK 原生；Portal 原生选择器为后续增强） |
+| 文件/目录选择 | 默认使用 **XDG Portal 原生对话框**（python3-dbus helper；不可用时回退 Swing/AWT；`YUNX_PORTAL_PICKER=0` 强制回退） |
 | 深色/浅色主题 | 跟随应用内设置；系统级深浅色自动同步未实现 |
 | 应用内更新 | **禁用**；请用 `sudo dnf upgrade yunx-desktop` 更新（ADR-022） |
 | 浏览器 Cookie 导入 | 暂未迁移；请直接用内嵌浏览器登录 |
@@ -68,10 +68,10 @@ yunxctl watch --format tsv          # 每秒一行：pid<TAB>version<TAB>platfor
 然后 `niri msg action reload-config` 并重开窗口。实测 app-id 为 `com-yunx-app-MainKt`
 （RPM 安装的 `.desktop` 已带 `StartupWMClass` 对齐）。
 
-## 6. Noctalia 插件（可选，草案）
+## 6. Noctalia 插件（可选，已验证，可启用）
 
 见 `packaging/noctalia-plugin/README.md`：RPM 只把插件安装到 `/usr/share/yunx/noctalia-plugin/`，
-需要用户手动注册插件源并启用；**该插件未在真实 Noctalia 验证**，失败不影响主功能。
+需要用户手动注册插件源并启用。已在 Noctalia 5.6.0 嵌套会话验证 lint/源注册/启用/服务启动/事件推送/面板/状态栏部件/onIpc 唤醒（T-027/T-035/T-039）；真实鼠标点击待实机，失败不影响主功能。
 
 ## 7. 排障
 
@@ -101,5 +101,6 @@ rm -rf ~/.local/share/yunx-desktop ~/.cache/yunx-desktop ~/.config/yunx-desktop 
 4. [ ] 下载开始时 `systemd-inhibit --list` 能看到抑制项，结束后消失；
 5. [ ] 内嵌浏览器能打开登录页并完成一次真实登录（Cookie 持久化跨重启）；
 6. [~] 下载核心（HTTP 直链）已在容器内真实验证（96MB、SHA256 一致、暂停/恢复/断点续传，T-025）；**真实网盘账号解析链路**仍需你用账号复测；
-7. [ ] 文件/目录选择器与"打开下载目录"可用；
-8. [ ] 可选：安装 `compat-ffmpeg4` 后 JavaFX 预览可用；Noctalia 插件按 README 注册并可显示状态。
+7. [~] 文件/目录选择器容器内 Portal 真实端到端已通过（T-037），真机会话需确认对话框/取消/另存为；"打开下载目录"待会话确认；
+8. [~] 可选：安装 `compat-ffmpeg4` 后 JavaFX 预览可用（实机待确认）；Noctalia 插件已在嵌套会话验证 lint/启用/面板/状态栏（T-027/T-035/T-039）；
+9. [~] SNI 托盘已在嵌套会话注册并验证 Activate（T-040），真机需确认图标视觉与鼠标点击。
