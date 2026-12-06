@@ -101,6 +101,13 @@ LOCAL_PLUGIN_ROOT="$HOME/.local/share/noctalia/plugins"
 mkdir -p "$LOCAL_PLUGIN_ROOT/yunx"
 cp -a "$PLUGIN_SRC" "$LOCAL_PLUGIN_ROOT/yunx/desktop"
 echo "本地插件已放置：$(find "$LOCAL_PLUGIN_ROOT" -maxdepth 4 -type f | wc -l) 个文件" | tee -a "$LOG"
+# 应用图标放进用户图标主题，供 Noctalia tray 按 IconName 解析
+mkdir -p "$HOME/.local/share/icons/hicolor/256x256/apps" "$HOME/.local/share/icons/hicolor/48x48/apps"
+ICON_PNG=$(find "$APP_IMAGE" -maxdepth 3 -name "yunx-desktop.png" -o -maxdepth 3 -name "yunx-desktop-256.png" 2>/dev/null | head -1 || true)
+[ -n "$ICON_PNG" ] && cp "$ICON_PNG" "$HOME/.local/share/icons/hicolor/256x256/apps/yunx-desktop.png"
+[ -n "$ICON_PNG" ] && cp "$ICON_PNG" "$HOME/.local/share/icons/hicolor/48x48/apps/yunx-desktop.png"
+gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" >/dev/null 2>&1 || true
+echo "用户图标：$(find "$HOME/.local/share/icons" -name 'yunx-desktop.png' | tr "\n" " ")" | tee -a "$LOG"
 if [ -n "${YUNX_STRACE:-}" ]; then
     echo "（strace 模式：跟踪 Noctalia openat/access）" | tee -a "$LOG"
     strace -f -e trace=openat,open,access -o /tmp/noctalia-strace.log noctalia > /workdir/build/logs/noctalia.log 2>&1 &
