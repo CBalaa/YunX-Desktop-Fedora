@@ -83,15 +83,22 @@ object DesktopActions {
     }
 
     /** 在文件管理器中打开目录（不存在时先创建） */
+    /** 执行命令并返回是否成功（exit=0；超时/异常/非零均 false），供 Linux 外部命令使用 */
+    internal fun runCommandSuccess(cmd: List<String>, timeoutSeconds: Long): Boolean = runCatching {
+        val process = ProcessBuilder(cmd).redirectErrorStream(true).start()
+        if (!process.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            return@runCatching false
+        }
+        process.exitValue() == 0
+    }.getOrDefault(false)
+
     fun openDirectory(path: String): Boolean {
         val dir = File(path)
         if (!dir.isDirectory && !dir.mkdirs()) return false
         if (com.yunx.app.platform.Platform.isLinux) {
             // Linux：优先 xdg-open（走桌面门户/GIO），失败再退回 Desktop.open
-            val opened = runCatching {
-                ProcessBuilder("xdg-open", dir.absolutePath).start().waitFor(10, java.util.concurrent.TimeUnit.SECONDS)
-                true
-            }.getOrElse { false }
+            val opened = runCommandSuccess(listOf("xdg-open", dir.absolutePath), 10)
             if (opened) return true
             return runCatching { java.awt.Desktop.getDesktop().open(dir); true }.getOrDefault(false)
         }

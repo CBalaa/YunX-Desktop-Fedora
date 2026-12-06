@@ -69,7 +69,7 @@
 - [x] Freedesktop 通知（`notify-send`，开始/结束各一次；缺失或无会话总线时降级，ADR-021）
 - [x] 托盘：Linux 实现 SNI（StatusNotifierItem + DBusMenu，python3-dbus helper）；Noctalia watcher 注册 + Activate 唤起应用已验证（T-040）；helper 不可用时无托盘降级（ADR-020）
 - [x] 主题：应用内深浅色/主题跟随设置正常；Linux 启动时经 Portal Settings `color-scheme` 同步系统深浅色，并监听 `SettingChanged` 热更新（解析单测；真实系统待实机）
-- [x] 生命周期：阻止休眠（`systemd-inhibit`）、正常退出清理（WAL/JCEF）已验证；Linux「下载完成后关机」用 `systemctl poweroff --no-block` / `shutdown -h +m`（命令与退出码处理单测，实机 polkit 待验）；关闭窗口不隐藏（ADR-020）
+- [x] 生命周期：阻止休眠（`systemd-inhibit`；启动即退出会告警不误报）、正常退出清理（WAL/JCEF）；Linux「下载完成后关机」用 `systemctl poweroff --no-block` / `shutdown -h +m`（命令与退出码处理单测，实机 polkit 待验）；关闭窗口不隐藏（ADR-020）
 
 ## Phase 6 Niri 专项适配
 - [x] app-id/WM_CLASS 实测（`com-yunx-app-MainKt`；`.desktop` 的 `StartupWMClass` 已对齐）

@@ -59,6 +59,11 @@ object LinuxWindowActivation {
             process.destroyForcibly()
             return@runCatching null
         }
-        process.inputStream.bufferedReader().readText().trim()
+        val text = process.inputStream.bufferedReader().readText().trim()
+        if (process.exitValue() != 0) {
+            Log.w(TAG, "命令失败（exit=" + process.exitValue() + "）：" + args.joinToString(" ") + " -> " + text.take(200))
+            return@runCatching null
+        }
+        text
     }.getOrNull()
 }

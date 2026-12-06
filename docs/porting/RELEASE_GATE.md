@@ -1,13 +1,13 @@
 # Release Gate 报告
 
-- 时间：2026-12-06T00:41:12+00:00
+- 时间：2026-12-06T00:47:17+00:00
 - 分支：port/linux-x86_64
-- 提交：52dc234adcdc7e863db526a5958f4a55daa4bf12
-- 工作区非 .gitignore 变更数：6
+- 提交：df3ca7c07066ecc75483f68eeb7d7a258341004a
+- 工作区非 .gitignore 变更数：7
 
 ## 1. 工件存在性与 SHA256
-- build/dist/yunx-desktop-1.3.4.tar.gz: 240527535 B  ec2e64d411212e8f42e5239ca2341587ea52ced936c5aebf19c91928ee9b48cc
-- build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm: 229995395 B  c529616444c3055886dca5cf23fd0f682bee4798f88f6d0cf8639f264f31d0b1
+- build/dist/yunx-desktop-1.3.4.tar.gz: 240530506 B  aa3c1d92bde0bba374fe58c44c8bdb3eba188b243d3543c9faf3555240fa0c01
+- build/dist/yunx-desktop-1.3.4-1.fc45.x86_64.rpm: 229994197 B  2018a75e51c832c183a6f56b98a20e1800e14bbcc006ce12b3c0fd2d3b7a69d1
 
 ## 2. RPM 内容
 - RPM 文件条目：238
@@ -21,7 +21,7 @@ I: com.yunx.YunXDesktop:6: description-first-word-not-capitalized
 VALIDATE_OK
 
 ## 4. 单测（容器）
-Starting a Gradle Daemon, 3 busy and 1 incompatible and 4 stopped Daemons could not be reused, use --status for details
+Starting a Gradle Daemon, 3 busy and 1 incompatible and 5 stopped Daemons could not be reused, use --status for details
 > Task :desktop:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :desktop:convertXmlValueResourcesForMain NO-SOURCE
 > Task :desktop:copyNonXmlValueResourcesForMain NO-SOURCE

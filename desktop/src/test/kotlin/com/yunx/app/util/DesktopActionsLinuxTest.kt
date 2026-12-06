@@ -18,6 +18,14 @@ class DesktopActionsLinuxTest {
     }
 
     @Test
+    fun runCommandSuccessChecksExitCode() {
+        assumeTrue(Platform.isLinux)
+        assertEquals(true, DesktopActions.runCommandSuccess(listOf("/bin/true"), 3))
+        assertEquals(false, DesktopActions.runCommandSuccess(listOf("/bin/false"), 3))
+        assertEquals(false, DesktopActions.runCommandSuccess(listOf("/nonexistent/definitely-not-a-command"), 3))
+    }
+
+    @Test
     fun delayedShutdownUsesMinutesCeiling() {
         assumeTrue(Platform.isLinux)
         assertEquals(listOf("shutdown", "-h", "+1"), DesktopActions.linuxShutdownCommand(30))

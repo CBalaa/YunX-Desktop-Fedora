@@ -48,6 +48,14 @@ object LinuxKeepAwake {
                     }
                 }, "yunx-inhibit-log").apply { isDaemon = true }.start()
             }
+            // systemd-inhibit 在没有 logind/权限时会立即退出；短暂等待以区分“真的在抑制”与“启动即失败”
+            Thread.sleep(300)
+            val proc = process
+            if (proc == null || !proc.isAlive) {
+                process = null
+                Log.w(TAG, "systemd-inhibit 启动后立即退出（无 logind/权限？），本次未阻止休眠")
+                return@runCatching
+            }
             Log.i(TAG, "已阻止系统休眠（下载进行中）")
         }.onFailure { Log.w(TAG, "启动 systemd-inhibit 失败：${it.message}") }
     }
