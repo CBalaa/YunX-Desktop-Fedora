@@ -170,20 +170,37 @@ object DesktopActions {
                 true
             }.getOrDefault(false)
         }
-        // Linux：走 systemctl（logind/polkit 对本地会话用户放行；无 systemd 或权限不足则失败返回 false）
+        // Linux：走 systemctl / shutdown（logind/polkit 对本地会话用户放行；无 systemd 或权限不足则返回 false）
         if (!com.yunx.app.platform.Platform.isLinux) return false
-        val delaySeconds = seconds.coerceAtLeast(0)
         return runCatching {
-            val cmd = if (delaySeconds > 0) {
-                listOf("systemctl", "poweroff", "--no-block", "+${delaySeconds / 60}s")
-            } else {
-                listOf("systemctl", "poweroff", "--no-block")
-            }
+            val cmd = linuxShutdownCommand(seconds)
             val proc = ProcessBuilder(cmd).redirectErrorStream(true).start()
-            proc.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)
+            if (!proc.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                proc.destroyForcibly()
+                Log.w("YunX-Power", "Linux 关机命令超时：${cmd.joinToString(" ")}")
+                return@runCatching false
+            }
+            if (proc.exitValue() != 0) {
+                Log.w("YunX-Power", "Linux 关机命令失败（exit=${proc.exitValue()}）：${cmd.joinToString(" ")}")
+                return@runCatching false
+            }
             Log.i("YunX-Power", "关机请求已发送：${cmd.joinToString(" ")}")
             true
         }.onFailure { Log.w("YunX-Power", "Linux 关机失败：${it.message}") }.getOrDefault(false)
+    }
+
+    /**
+     * Linux 关机命令（internal 便于单测；实际执行由 [shutdownComputer] 负责）：
+     * - 无延迟：systemctl poweroff --no-block（立即、异步）
+     * - 有延迟：shutdown -h +N（systemd shutdown 接受分钟级 +m；秒向上取整）
+     */
+    internal fun linuxShutdownCommand(seconds: Int): List<String> {
+        val delay = seconds.coerceAtLeast(0)
+        return if (delay > 0) {
+            listOf("shutdown", "-h", "+${(delay + 59) / 60}")
+        } else {
+            listOf("systemctl", "poweroff", "--no-block")
+        }
     }
 
     /** 便携版/安装版的启动器 exe：优先 jpackage 注入的路径，否则取工作目录下的 YunX-Desktop.exe */
