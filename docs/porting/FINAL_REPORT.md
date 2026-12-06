@@ -67,6 +67,8 @@
 
 发布门禁：`scripts/verify-release.sh` 校验工件 SHA256、RPM 内容、desktop/AppStream、单测与日志卫生，本次 **PASS**（报告：`docs/porting/RELEASE_GATE.md`，原始日志 `build/logs/release-gate.log`）。
 
+集成门禁：`scripts/verify-integrations.sh` 依次运行 Portal 选择器 mock、Portal Settings、通知、keep-awake、SNI helper、SNI Java 集成，本次 **PASS（6/6）**（报告：`docs/porting/INTEGRATION_GATE.md`）。
+
 ## 7. 安装 / 启动 / 卸载
 
 ```bash
