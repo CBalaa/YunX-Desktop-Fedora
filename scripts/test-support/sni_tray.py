@@ -46,7 +46,8 @@ def build_icon_pixmap(path):
             [dbus.Struct((dbus.Int32(width), dbus.Int32(height), dbus.Array(data, signature="y")), signature="iiay")],
             signature="(iiay)",
         )
-    except Exception:
+    except Exception as exc:
+        print("IconPixmap build failed: " + repr(exc), file=sys.stderr)
         return dbus.Array([], signature="(iiay)")
 
 
