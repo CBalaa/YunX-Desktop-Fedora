@@ -182,6 +182,7 @@ fun main(args: Array<String>) {
             com.yunx.app.util.SingleInstance.dispose()
             com.yunx.app.control.ControlServer.stop()
             com.yunx.app.util.SniTray.stop()
+            com.yunx.app.util.LinuxColorScheme.stopWatching()
         }
     )
 

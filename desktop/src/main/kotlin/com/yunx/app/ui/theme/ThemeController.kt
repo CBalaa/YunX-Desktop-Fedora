@@ -17,6 +17,10 @@ object ThemeController {
     var darkMode by mutableStateOf(0)
         private set
 
+    /** 系统深浅色（Linux Portal Settings；null=未知/默认）。仅 darkMode=跟随系统时使用 */
+    var systemDark by mutableStateOf<Boolean?>(null)
+        private set
+
     /** 主题色模式：0=默认蓝色（桌面无动态取色，与 1 等价），1=默认蓝色，2=自定义种子色 */
     var colorMode by mutableStateOf(0)
         private set
@@ -36,6 +40,12 @@ object ThemeController {
         if (initialized) return
         val s = SettingsRepository()
         darkMode = s.darkMode
+        if (com.yunx.app.platform.Platform.isLinux) {
+            systemDark = com.yunx.app.util.LinuxColorScheme.systemPrefersDark()
+            com.yunx.app.util.LinuxColorScheme.startWatching { dark ->
+                dark?.let { systemDark = it }
+            }
+        }
         colorMode = s.themeColorMode
         seedColor = s.themeSeedColor
         downloadDebug = s.downloadDebug

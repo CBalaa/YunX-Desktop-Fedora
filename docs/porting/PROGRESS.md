@@ -68,7 +68,7 @@
 - [x] 剪贴板：AWT 系统剪贴板（X11/XWayland 可用），复制链接/粘贴链路沿用上游实现
 - [x] Freedesktop 通知（`notify-send`，开始/结束各一次；缺失或无会话总线时降级，ADR-021）
 - [x] 托盘：Linux 实现 SNI（StatusNotifierItem + DBusMenu，python3-dbus helper）；Noctalia watcher 注册 + Activate 唤起应用已验证（T-040）；helper 不可用时无托盘降级（ADR-020）
-- [x] 主题：应用内深浅色/主题跟随设置正常；Linux 启动时经 Portal Settings `color-scheme` 同步系统深浅色（读取失败回退、单测覆盖解析；热更新未实现）
+- [x] 主题：应用内深浅色/主题跟随设置正常；Linux 启动时经 Portal Settings `color-scheme` 同步系统深浅色，并监听 `SettingChanged` 热更新（解析单测；真实系统待实机）
 - [~] 生命周期：阻止休眠（`systemd-inhibit`）、正常退出清理（WAL/JCEF）已验证；关闭窗口不隐藏（ADR-020，未提供"隐藏到托盘继续下载"）
 
 ## Phase 6 Niri 专项适配

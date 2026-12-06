@@ -41,7 +41,7 @@ yunxctl status         # 查看是否在运行（JSON）
 | 在线预览 | 默认优先系统 `ffplay`（独立窗口）；未装 ffmpeg 时回退内置 JavaFX 或提示安装 |
 | 内置 JavaFX 预览 | Fedora 45 默认缺 FFmpeg 4.x 兼容库，会自动回退 ffplay；需要时可选装 rpmfusion `compat-ffmpeg4` |
 | 文件/目录选择 | 默认使用 **XDG Portal 原生对话框**（python3-dbus helper；不可用时回退 Swing/AWT；`YUNX_PORTAL_PICKER=0` 强制回退） |
-| 深色/浅色主题 | 跟随应用内设置；Linux 启动时从 Portal Settings `color-scheme` 同步系统深浅色（读取失败回退），运行中切换系统主题需重启应用 |
+| 深色/浅色主题 | 跟随应用内设置；Linux 启动时从 Portal Settings `color-scheme` 同步系统深浅色（读取失败回退）；运行中系统主题切换经 `SettingChanged` 自动跟随（实机待确认） |
 | 应用内更新 | **禁用**；请用 `sudo dnf upgrade yunx-desktop` 更新（ADR-022） |
 | 浏览器 Cookie 导入 | 暂未迁移；请直接用内嵌浏览器登录 |
 
