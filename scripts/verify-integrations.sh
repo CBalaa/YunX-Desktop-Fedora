@@ -41,9 +41,17 @@ run_step "阻止休眠成功/失败" "$YUNX_ROOT/scripts/test-keep-awake.sh" "ke
 run_step "SNI helper 协议" "$YUNX_ROOT/scripts/test-sni-tray.sh" "sni-helper.log"
 run_step "SNI Java 集成（Activate/菜单/IconPixmap）" "$YUNX_ROOT/scripts/test-sni-app.sh" "sni-app.log"
 
+if [ "${YUNX_GATE_FULL:-0}" = "1" ]; then
+    run_step "控制接口 status/show/quit" "$YUNX_ROOT/scripts/test-control.sh" "control.log"
+    run_step "真实下载 + 暂停/恢复/续传" "$YUNX_ROOT/scripts/test-control-download.sh" "control-download.log"
+    run_step "Gopeed HTTP 应用链路" "$YUNX_ROOT/scripts/test-gopeed-app.sh" "gopeed-app.log"
+    run_step "Gopeed BT torrent 链路" "$YUNX_ROOT/scripts/test-gopeed-torrent.sh" "gopeed-torrent.log"
+    run_step "嵌套 Niri+Noctalia 会话" "$YUNX_ROOT/scripts/test-wayland-niri.sh" "wayland-niri.log"
+fi
+
 say ""
 if [ "$FAIL" = "0" ]; then
-    say "结论：PASS（6 项集成测试全部通过）"
+    say "结论：PASS（快速 6 项 + 可选全量项全部通过）"
 else
     say "结论：FAIL（存在失败项，详见日志）"
 fi
